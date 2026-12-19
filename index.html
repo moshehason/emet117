@@ -112,7 +112,7 @@ const me = new THREE.Group();
 const part = (geo, mat, x, y, z, parent = me) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
 part(new THREE.CapsuleGeometry(.235, .42, 6, 14), tee, 0, 1.27, 0).scale.set(1.12, 1, .74);                  // oversized tee body
 part(new THREE.CylinderGeometry(.06, .07, .1, 10), skinT, 0, 1.6, .01);                                    // neck (tattooed)
-const head = part(new THREE.SphereGeometry(.118, 24, 20), skinT, 0, 1.74, 0); head.scale.set(.95, 1.12, 1.02);
+const head = part(new THREE.SphereGeometry(.118, 24, 20), skinT, 0, 1.74, 0); head.scale.set(.95, 1.12, 1.02); // bald, tattooed head
 part(new THREE.SphereGeometry(.03, 10, 8), skinPlain, -.115, 1.73, 0); part(new THREE.SphereGeometry(.03, 10, 8), skinPlain, .115, 1.73, 0);   // ears
 const beard = part(new THREE.SphereGeometry(.112, 18, 14, 0, Math.PI * 2, Math.PI / 2.15, Math.PI / 2.1), beardM, 0, 1.715, .022); beard.scale.set(1.0, 1.12, 1.08);
 part(new THREE.SphereGeometry(.03, 8, 6), beardM, 0, 1.70, .1).scale.set(1.6, .45, .6);                       // moustache
@@ -1125,7 +1125,7 @@ renderer.setAnimationLoop(now => {
   else if (fly) face = yaw;
   if (m > .05 && gps) { navigator.geolocation.clearWatch(gid); gps = false; gpsTarget = null; document.getElementById("gpsBtn").classList.remove("on"); document.getElementById("gpsMsg").textContent = "מיקום חי כבוי, אתה הולך לבד"; setTimeout(() => document.getElementById("gpsMsg").textContent = "", 2500); }
   if (m > .05) {                                        // walk at 1.4 m/s max, never faster (no teleport)
-    const a = Math.atan2(sx, fx), step = (m > .85 ? RUN : SPEED * Math.min(1, m / .85)) * dt * (fly ? 2 : 1);  
+    const a = Math.atan2(sx, fx), step = (m > .85 ? RUN : SPEED * Math.min(1, m / .85)) * dt * (fly ? 2 : 1);   // push to the edge = run (the owner 7 Dec: "לאט"); the carpet flies 2x
     const sub = Math.max(1, Math.ceil(step / .12));                       // sub-steps: never jump through a wall
     for (let s = 0; s < sub; s++) { const st = step / sub;
       cam.position.x += -Math.sin(yaw) * Math.cos(a) * st + Math.cos(yaw) * Math.sin(a) * st;
@@ -1150,7 +1150,7 @@ renderer.setAnimationLoop(now => {
   if (LAMPS.length && (lampT -= dt) <= 0) { lampT = .3;   // 12 Dec: was fN % 20, but fN resets every 0.5 s, so the lamps never left (0,0,0)
     const near = LAMP_POS.map(p => [Math.hypot(p[0] - cam.position.x, p[1] - cam.position.z), p]).sort((a, b) => a[0] - b[0]).slice(0, LAMPS.length);
     near.forEach(([d, p], i) => LAMPS[i].position.set(p[0], 6.6, p[1])); }
-  if (streetOn && panoSphere.visible) {  
+  if (streetOn && panoSphere.visible) {   // 9 Dec, the owner: "תקוע במקום". The photo sphere now stays where it was shot, so walking moves you INTO the picture (parallax), not a frozen photo
     const at = panoSphere.userData.at, vp = (third ? view : cam).position;
     if (at) { const dx = vp.x - at.x, dz = vp.z - at.z, d = Math.hypot(dx, dz), k = d > 22 ? 22 / d : 1; panoSphere.position.set(vp.x - dx * k, vp.y, vp.z - dz * k); }
     else panoSphere.position.copy(vp);
@@ -1182,7 +1182,7 @@ renderer.setAnimationLoop(now => {
   }
   if (onRug) { const vy = cam.position.y + .9 + Math.max(0, -pitch) * 3, back = chaseBack(5.2, vy, dt), bx = cam.position.x + Math.sin(yaw) * back, bz = cam.position.z + Math.cos(yaw) * back;
     view.position.set(bx, vy, bz); view.lookAt(cam.position.x - Math.sin(yaw) * 6, cam.position.y - 1.6 + pitch * 4, cam.position.z - Math.cos(yaw) * 6); }
-  else if (third) {  
+  else if (third) {   // 12 Dec, the owner "like GTA": behind and over the right shoulder, smoothed, stops at walls, wider when running
     const cy = yaw + camOrbit, fx0 = -Math.sin(cy), fz0 = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy), SH = evening ? .14 : .5;
     const vy = (evening ? 1.92 : 1.75) + Math.max(0, -pitch) * 1.8, back = chaseBack(evening ? 5.75 : running ? 3.2 : 2.8, vy, dt, cy, SH), k = Math.min(1, back / 1.5);
     const want = new THREE.Vector3(cam.position.x - fx0 * back + rx * SH * k, vy, cam.position.z - fz0 * back + rz * SH * k);
