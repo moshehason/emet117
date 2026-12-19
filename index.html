@@ -59,6 +59,8 @@
 <script>window.__errs = []; addEventListener("error", e => __errs.push(String(e.message) + " @" + (e.lineno || "")));  addEventListener("unhandledrejection", e => __errs.push("rejected: " + String(e.reason && (e.reason.stack || e.reason))));</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
+// EMET V0.1: first-person walk through a real 500×500 m of Tel Aviv (OSM). Portrait, 1.4 m/s, collisions, tiles loaded by distance,
+// no teleport. Left thumb = walk stick, drag anywhere else = look. Desktop: WASD + mouse drag.
 import * as THREE from "three";
 import { TilesRenderer } from "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.three.js";
 import { CesiumIonAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin, TilesFadePlugin } from "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.plugins.js";
@@ -84,8 +86,13 @@ function clampWalk(p) {
   p.x = THREE.MathUtils.clamp(p.x, minX + 2, maxX - 2);
   p.z = THREE.MathUtils.clamp(p.z, minZ + 2, maxZ - 2);
 }
+// 12 Dec (the owner: "why aren't real city photos on it?"): real street photos (Mapillary, CC BY-SA) projected onto the drawn walls
+// from where each camera stood (tools/mly_fetch.py + tools/facade_pick.py). WORK IN PROGRESS: opt-in with ?facades until the
+// segmentation-masked picker (only cells where the photo sees clean building) has been run and checked.
 world.buildings.forEach((b, i) => b.i = world.bounds ? b.legacyIndex ?? -1 : i);
 const FACADES = new Map(!new URLSearchParams(location.search).has("facades") ? [] : (await fetch("data/facades.json").then(r => r.ok ? r.json() : []).catch(() => [])).map(f => [f.b + ":" + f.e, f]));
+// 12 Dec (v2 look): quality tier. 1 = desktop (HDRI 2k, GTAO + bloom + depth of field, 2k shadows); 0 = phones (no post, 1k shadows,
+// lighter detail) so the iPhone stays smooth. Force with ?q=low / ?q=high.
 const QS = new URLSearchParams(location.search);
 const evening=QS.has('evening');
 if(evening){
@@ -100,6 +107,9 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfe0ec); scene.fog = new THREE.Fog(0xdfe7ea, 70, LOAD_R);
 const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 600); cam.rotation.order = "YXZ";
 const view = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);   // third-person camera behind the walker
+// ---- the walker = the owner (7 Dec, his own description): 46, slim and healthy, BALD with a full beard, tattoos on head, arms and legs,
+// an oversized white t-shirt, black Nike shorts, Nike SB shoes, white high socks to just under the knee. Stylised-realistic
+// (GTA-like proportions, smooth shading); a tattoo texture is drawn on the skin. Later: replace with a photo-scanned model.
 const tatTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#c48f6c"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(25,30,40,.75)"; g.lineWidth = 3;
   for (let i = 0; i < 26; i++) { g.beginPath(); const x = Math.random() * w, y = Math.random() * h, r = 6 + Math.random() * 22;
     if (i % 3 == 0) { g.arc(x, y, r, 0, Math.PI * 2); } else if (i % 3 == 1) { g.moveTo(x, y); g.bezierCurveTo(x + r, y - r, x + 2 * r, y + r, x + 3 * r, y); } else { g.rect(x, y, r, r * .6); } g.stroke(); }
@@ -117,8 +127,10 @@ part(new THREE.SphereGeometry(.03, 10, 8), skinPlain, -.115, 1.73, 0); part(new 
 const beard = part(new THREE.SphereGeometry(.112, 18, 14, 0, Math.PI * 2, Math.PI / 2.15, Math.PI / 2.1), beardM, 0, 1.715, .022); beard.scale.set(1.0, 1.12, 1.08);
 part(new THREE.SphereGeometry(.03, 8, 6), beardM, 0, 1.70, .1).scale.set(1.6, .45, .6);                       // moustache
 const limb = (len, r, mat, x, y, z = 0) => { const piv = new THREE.Group(); piv.position.set(x, y, z); me.add(piv); const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 5, 12), mat); m.position.y = -len / 2 - r; piv.add(m); return [piv, m]; };
+// arms: wide short sleeves, then tattooed forearms
 const [armL] = limb(.5, .055, skinT, -.31, 1.47), [armR] = limb(.5, .055, skinT, .31, 1.47);
 for (const a of [armL, armR]) { const sl = new THREE.Mesh(new THREE.CylinderGeometry(.1, .11, .2, 14), tee); sl.position.y = -.08; a.add(sl); }
+// legs: black shorts to above the knee, tattooed calves, white high socks to just under the knee, Nike SB shoes
 const [legL] = limb(.74, .075, skinT, -.105, .95), [legR] = limb(.74, .075, skinT, .105, .95);
 for (const lg of [legL, legR]) {
   const sh = new THREE.Mesh(new THREE.CylinderGeometry(.14, .125, .6, 14), shorts); sh.position.y = -.26; lg.add(sh);   // wide shorts to mid-calf
@@ -132,6 +144,7 @@ for (const lg of [legL, legR]) {
   const chain = new THREE.Mesh(new THREE.TorusGeometry(.105, .014, 6, 22), new THREE.MeshStandardMaterial({color: 0xd8d8d8, metalness: 1, roughness: .25})); chain.rotation.x = Math.PI / 2.4; chain.position.set(0, 1.55, .03); me.add(chain);
   for (const x of [-.118, .118]) { const plug = new THREE.Mesh(new THREE.TorusGeometry(.022, .009, 6, 12), new THREE.MeshStandardMaterial({color: 0x0b0b0b})); plug.position.set(x, 1.7, 0); plug.rotation.y = Math.PI / 2; me.add(plug); }
   const logo = new THREE.Mesh(new THREE.PlaneGeometry(.09, .04), new THREE.MeshBasicMaterial({color: 0xf0f0f0})); logo.position.set(.09, 1.42, .182); me.add(logo); }
+// ---- flying carpet (7 Dec, the owner's ref: dobrokotov's Genie-3 "world simulator" reel, "זה מגניב"). Our own take: you squat on a Persian rug over Tel Aviv.
 const rugTex = (() => { const c = document.createElement("canvas"); c.width = 256; c.height = 384; const g = c.getContext("2d");
   g.fillStyle = "#8e1b1f"; g.fillRect(0, 0, 256, 384); g.fillStyle = "#1d2b4f"; g.fillRect(10, 10, 236, 364); g.fillStyle = "#a3262a"; g.fillRect(26, 26, 204, 332);
   g.strokeStyle = "#e7c98a"; g.lineWidth = 3; g.strokeRect(18, 18, 220, 348); g.strokeRect(34, 34, 188, 316);
@@ -147,6 +160,9 @@ for (const z of [-1.25, 1.25]) for (let i = 0; i < 18; i++) { const f = new THRE
 carpet.visible = false; scene.add(carpet); let fly = false, flyH = 0;
 me.visible = false; scene.add(me); let third = false;   // 7 Dec: "הדמות נראית גרועה" - first person until the photo-based model replaces it me.traverse(o => { if (o.isMesh) o.castShadow = true; });
 scene.add(new THREE.HemisphereLight(0xdfeaff, 0x9c8f78, 1.0)); const sun = new THREE.DirectionalLight(0xffe9cc, 2.1);   /* 11 Dec: more sun, less flat fill = real shadows. 12 Dec: this used to be a // comment that swallowed
+// the rest of the line, so the sun was never in the scene (no sun light, no shadows, ever). */ sun.position.set(-80, 140, 60); scene.add(sun); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, {left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 400}); sun.shadow.bias = -.0008; scene.add(sun.target);
+// sky dome (11 Dec): deep blue overhead fading to the haze at the horizon instead of one flat colour. Its colours follow
+// scene.background / fog (set by the live weather), so night and clouds still work. Hidden while a street photo is shown.
 const skyMat = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
   uniforms: {top: {value: new THREE.Color(0x4f86d0)}, hor: {value: new THREE.Color(0xdfe7ea)}},
   vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
@@ -157,7 +173,11 @@ function updateSky(pos) { skyDome.position.copy(pos); const bg = scene.backgroun
   skyMat.uniforms.hor.value.copy(scene.fog.color); }
 const groundSize = Math.max(800, world.size + 2 * LOAD_R);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(groundSize, groundSize), new THREE.MeshStandardMaterial({color: 0xbdb7aa})); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+// ---- tiles: every building / road belongs to the 100 m tile of its first point; meshes exist only near the walker
 const tiles = new Map(), key = (x, z) => `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
+// ---- the real street look (7 Dec, the owner: "תלבישי את הרחוב האמיתי"): Tel Aviv plaster facades with window rows, shutters and
+// balconies, shop fronts on the ground floor, solar water heaters on the roofs, dark asphalt with sidewalks, trees, benches, lamps.
+// All textures are drawn on canvases here (no downloads), sized in metres so windows sit one per floor.
 function canvasTex(w, h, draw, rep = true) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
   const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 const FACADE = canvasTex(256, 256, (g, w, h) => {          // one tile = 3.5 m wide × 3.3 m (one floor)
@@ -171,6 +191,9 @@ const FACADE = canvasTex(256, 256, (g, w, h) => {          // one tile = 3.5 m w
   g.strokeStyle = "#2a2a2a"; g.lineWidth = 3; g.beginPath(); for (let x = 50; x <= 206; x += 13) { g.moveTo(x, 196); g.lineTo(x, 236); } g.moveTo(46, 196); g.lineTo(210, 196); g.stroke();   // balcony rail
   g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(0, 250, w, 6);
 });
+// 11 Dec, the owner: "זה נראה ממש לא טוב". Every block was the same beige with the same black shop front. Now 3 facade styles
+// (classic balconies / Bauhaus ribbon balconies / modern glass) × 10 Tel Aviv plaster colours, and 6 shop fronts with coloured
+// awnings, lit windows and goods. Each style keeps its window rectangle so the night lights land on the glass.
 const FACADE_B = canvasTex(256, 256, (g, w, h) => {        // Bauhaus: long rounded ribbon balcony, deep shadow, strip window
   g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
   g.fillStyle = "rgba(0,0,0,.05)"; for (let i = 0; i < 400; i++) g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
@@ -203,7 +226,11 @@ const PAVE = canvasTex(128, 128, (g, w, h) => { g.fillStyle = "#c9c3b8"; g.fillR
 const PALETTE = [0xf4f1ea, 0xefe6d4, 0xe9d6b8, 0xf0d9cf, 0xe3cfc3, 0xd9dde0, 0xf1e3b8, 0xd2dbd3, 0xe8e2d8, 0xc9d3dc];   // white, cream, sand, blush, rose, grey, yellow, sage, bone, blue-grey
 const STYLES = [{map: FACADE, lit: [76, 58, 104, 108]}, {map: FACADE_B, lit: [8, 48, 240, 104]}, {map: FACADE_M, lit: [34, 36, 188, 178]}];
 STYLES.forEach(s => s.litTex = LIT(s.lit));
+// v2: the walls are real plaster (Poly Haven CC0 PBR: textured "shpritz" stucco and smooth Bauhaus plaster); windows, shutters,
+// balconies and AC units are geometry now (facadeDetail), so the canvas window drawings above are only used by ?retro-era code paths.
 const TL = new THREE.TextureLoader();
+// Maps are attached only once all three images of a set have arrived: until then a surface shows its plain colour (a material
+// pointing at a not-yet-loaded texture renders BLACK, which on a slow phone looked like a broken city for seconds).
 const SETS = [], IML = new THREE.ImageLoader(); window.__texReady = false;
 const texDone = () => { window.__texReady = SETS.every(x => x.n >= 3); };
 function pbrTex(key, rep = 1) { const set = {mats: [], n: 0}; SETS.push(set);
@@ -232,6 +259,10 @@ const trunkGeo = new THREE.CylinderGeometry(.12, .18, 2.6, 6), crownGeo = new TH
 const lampHeadGeo = new THREE.SphereGeometry(.22, 10, 8), lampHeadMat = new THREE.MeshStandardMaterial({color: 0xdedcd6, roughness: .4, emissive: 0xffd9a0, emissiveIntensity: 0});
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 
+// ==== LOOK v2 (12 Dec, the owner: "EMET looks like a 286 computer. I want it contemporary, beautiful, polished.") ====================
+// Real geometry on every street wall: windows (reflective glass in a frame, a trisol shutter at its own height, a sill), balconies
+// (classic iron rail / Bauhaus ribbon with a solid plaster parapet / modern glass), AC units; leaf-card ficus trees that move in the
+// wind; Tel Aviv street lamps; parked e-scooters and bikes; CC0 street props. All instanced per tile (a few draw calls per 100 m).
 let NIGHT = false;                                     // set by the weather before the tiles are rebuilt: lit windows, glowing lamps
 const WIND = {value: 0};
 const U_BOX = new THREE.BoxGeometry(1, 1, 1), U_PLANE = new THREE.PlaneGeometry(1, 1);
@@ -264,6 +295,7 @@ leafMat.onBeforeCompile = sh => { sh.uniforms.uWind = WIND;   // wind: the crown
     float ph = instanceMatrix[3].x * .37 + instanceMatrix[3].z * .23, k = max(0., position.y - 2.6) * .045;
     transformed.x += sin(uWind * 1.3 + ph + position.y * .5) * k + sin(uWind * 3.1 + position.x * 2.) * .025;
     transformed.z += cos(uWind * 1.1 + ph) * k * .7;`); };
+// ficus crown: ~90 leaf cards in a wide ellipsoid; each card's normal points out from the crown centre (soft, round shading)
 function crownGeo2(seed) { const parts = []; let r = seed;
   const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
   for (let i = 0; i < (TIER ? 128 : 96); i++) { const a = rnd() * 7, b = Math.acos(rnd() * 2 - 1), q = Math.cbrt(rnd());
@@ -273,6 +305,8 @@ function crownGeo2(seed) { const parts = []; let r = seed;
     parts.push(g); }
   return mergeGeometries(parts); }
 const CROWNS = [crownGeo2(7), crownGeo2(91), crownGeo2(503)];
+// 13 Dec: date palm (Phoenix), the other Tel Aviv street tree. All drawn here: a ringed trunk and ~18 arching pinnate fronds
+// (a V-folded ribbon with a leaflet texture), swaying in the same wind. No downloads, no licence.
 const frondTex = canvasTex(128, 512, (g, w, h) => { g.clearRect(0, 0, w, h);
   for (let y = 8; y < h - 4; y += 3.2) { const t = y / h, len = 58 * Math.sin(Math.PI * Math.min(1, t * 1.15)) + 4;
     for (const sd of [-1, 1]) { g.strokeStyle = `hsl(${78 + Math.random() * 22},${30 + Math.random() * 18}%,${24 + Math.random() * 16}%)`; g.lineWidth = 2.2;
@@ -309,9 +343,11 @@ const PALMS = [palmCrownGeo(11), palmCrownGeo(317)];
 const trunkGeo2 = (() => { const t = new THREE.CylinderGeometry(.13, .24, 4.4, 8); t.translate(0, 2.2, 0);
   const b1 = new THREE.CylinderGeometry(.05, .1, 1.8, 6); b1.rotateZ(.7); b1.translate(.55, 4.3, 0); const b2 = b1.clone(); b2.rotateY(2.3); const b3 = b1.clone(); b3.rotateY(4.4);
   return mergeGeometries([t, b1, b2, b3]); })();
+// Tel Aviv street lamp: tall grey pole, one arm over the road, a flat LED head
 const poleGeo2 = (() => { const g = new THREE.CylinderGeometry(.065, .12, 7, 10); g.translate(0, 3.5, 0); const base = new THREE.CylinderGeometry(.16, .18, .5, 10); base.translate(0, .25, 0); return mergeGeometries([g, base]); })();
 const armGeo2 = (() => { const g = new THREE.BoxGeometry(.07, .07, 1.5); g.translate(0, 6.95, .72); return g; })();
 const headGeo2 = (() => { const g = new THREE.BoxGeometry(.32, .09, .62); g.translate(0, 6.88, 1.5); return g; })();
+// e-scooter and bike, vertex-coloured, one merged geometry each
 function colored(g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute("color", new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; }
 const scooterGeo = (() => { const P = [];
   const deck = new THREE.BoxGeometry(.16, .06, .95); deck.translate(0, .12, 0); P.push(colored(deck, 0x222426));
@@ -362,6 +398,7 @@ function facadeDetail(b, st, col, ei, x1, z1, x2, z2, GF, entrance) {
   if (inside(mx + nx * .3, mz + nz * .3, b.p)) { nx = -nx; nz = -nz; }
   if (neighbours(b).some(o => insideBuilding(mx + nx * 1.2, mz + nz * 1.2, o))) return;             // party wall: nobody sees it
   const rot = Math.atan2(nx, nz), u = Math.max(1, Math.round(L / 3.5)), W = L / u;
+  // Fit the facade to the mapped storey count, including a shop floor when present.
   const nF = Math.max(0, b.lv - (GF ? 1 : 0));
   if (!nF) return;
   const FH = (b.h - GF - .45) / nF;
@@ -379,11 +416,13 @@ function facadeDetail(b, st, col, ei, x1, z1, x2, z2, GF, entrance) {
     const [lx, lz] = X(sA, .08); put("sill", lx, wy - wh / 2 - .05, lz, rot, ww + .24, .07, .16);
   };
   if (!GF) {
+    // The stone base sits behind the window frames and stops at the doorway.
     const plinthHeight = Math.min(.34, FH * .13);
     const [px, pz] = X(L / 2, .013);
     put("frame", px, plinthHeight / 2, pz, rot, L, plinthHeight, 1, colC.clone().multiplyScalar(.48));
   }
   if (b.h >= 6 && b.h <= 27) {
+    // Low coping conceals the flat roof edge and gives the mid-rise blocks a finished silhouette.
     const [px, pz] = X(L / 2, -.06);
     put("slab", px, b.h + .23, pz, rot, L + .12, .46, .18, colC);
     put("slab", px, b.h + .47, pz, rot, L + .18, .06, .26, colC.clone().multiplyScalar(.86));
@@ -425,12 +464,15 @@ function facadeDetail(b, st, col, ei, x1, z1, x2, z2, GF, entrance) {
     }
   }
 }
+// GLB street props (Poly Haven CC0): replace the drawn bench, add bins, electrical cabinets and planters once they have loaded
 ground.material = pbr("sidewalk", {color: 0xa39e95, rep: 330 * groundSize / 800});
 const PROPS = {};
 Promise.all(["painted_wooden_bench", "metal_trash_can", "utility_box_01", "planter_box_01"].map(n => new GLTFLoader().loadAsync(`vendor/props/${n}/${n}.gltf`).then(gl => {
   gl.scene.traverse(o => { o.userData.shared = true; if (/rust/i.test(o.name)) o.visible = false; if (o.isMesh) { o.castShadow = TIER > 0; o.receiveShadow = true; } }); PROPS[n] = gl.scene; })))
   .then(() => { for (const t of tiles.values()) if (t.g) { scene.remove(t.g); t.g = null; } updateTiles(cam.position); }).catch(e => console.warn("props", e));
 function prop(n, x, z, rot, g) { if (!PROPS[n]) return; const o = PROPS[n].clone(); o.position.set(x, 0, z); o.rotation.y = rot; g.add(o); }
+// ---- v2 sky + light: a Poly Haven HDRI is the sky AND the ambient/reflection light (PMREM). It is turned so the sun in the photo
+// sits where Tel Aviv's sun really is now (or at ?t=HH:MM), and the shadow-casting sun light comes from the same place.
 const pmrem = new THREE.PMREMGenerator(renderer), ENV = {ok: false, kind: null};
 function sunAt(date, lat = 32.0625, lon = 34.7755) {   // NOAA-style solar position: altitude + azimuth (from north, clockwise)
   const rad = Math.PI / 180, d = date / 864e5 - 10957.5, g = (357.529 + .98560028 * d) * rad, q = 280.459 + .98564736 * d;
@@ -453,9 +495,11 @@ function loadSky(kind, bgI, envI) {
     const rot = kind === "night" || kind === "overcast" ? 0 : phiH - phiS;     // turn the photo's sun onto the real sun
     scene.background = tex; scene.backgroundIntensity = bgI; scene.environment = pmrem.fromEquirectangular(tex).texture; scene.environmentIntensity = envI;
     scene.backgroundRotation.set(0, rot, 0); scene.environmentRotation.set(0, rot, 0);
+    // haze = the horizon of the sky photo. Fog is mixed before tone mapping in the post chain, after it on the direct (phone) path.
     if (kind === "night") hc.setRGB(.012, .018, .035); else hc.multiplyScalar(kind === "overcast" ? .32 : .7);   // haze a little darker than the horizon itself
     scene.fog.color.copy(composer ? hc : new THREE.Color(hc.r / (1 + hc.r), hc.g / (1 + hc.g), hc.b / (1 + hc.b)));
     ENV.ok = true; skyDome.visible = false; window.__envOK = true; }, undefined, e => { console.warn("hdri", e); window.__errs.push("hdri " + e); }); }
+// ---- v2 post (desktop tier): ambient occlusion in the corners, a soft bloom on lights, depth of field behind you in third person
 let composer = null, RC = new THREE.PerspectiveCamera(), PASS = {}; const ADAPT = {t: 0, n: 0, lvl: 2, wait: 3, done: QS.has("q")};
 if (TIER && !QS.has("nopost")) {
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), {type: THREE.HalfFloatType, samples: 4}));
@@ -489,6 +533,7 @@ function photoWall(F, x1, z1, x2, z2, h, g) {   // a grid over the wall, each co
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m);
 }
+// Estimate a plausible street frontage from the closest road running past a facade.
 const frontageRoads = world.roads.filter(r => ["primary", "secondary", "tertiary", "residential", "living_street", "unclassified", "pedestrian"].includes(r.k));
 function streetFrontage(b, area) {
   let bestEdge = -1, bestScore = 0;
@@ -542,6 +587,7 @@ function wallQuads(b, g) {
   const shape = new THREE.Shape(ringPath(b.p));
   for (const hole of b.holes || []) {
     shape.holes.push(new THREE.Path(ringPath(hole)));
+    // Three triangulates the roof holes. The separate inner walls enclose each courtyard.
     const inner = [], tex = [];
     for (let i = 0; i < hole.length; i++) {
       const [ax, az] = hole[i], [bx, bz] = hole[(i + 1) % hole.length];
@@ -561,6 +607,8 @@ function wallQuads(b, g) {
 }
 for (const b of world.buildings) { const k = key(...b.p[0]); (tiles.get(k) || tiles.set(k, {b: [], r: [], items: [], g: null}).get(k)).b.push(b); }
 for (const it of world.items || []) { const k = key(it[1], it[2]); (tiles.get(k) || tiles.set(k, {b: [], r: [], items: [], g: null}).get(k)).items.push(it); }
+// benches (11 Dec): a real wooden-slat bench on iron legs, not a brown box; one that OSM puts on the asphalt is moved to the kerb,
+// facing the road. Returns [x, z, yaw].
 const dashMat = new THREE.MeshStandardMaterial({color: 0xf2f0ea, side: THREE.DoubleSide}), slatMat = new THREE.MeshStandardMaterial({color: 0x8a6440}), ironMat = new THREE.MeshStandardMaterial({color: 0x1f2326});
 const slatGeo = new THREE.BoxGeometry(1.7, .04, .1), backSlatGeo = new THREE.BoxGeometry(1.7, .1, .04), legGeo = new THREE.BoxGeometry(.06, .45, .5), backLegGeo = new THREE.BoxGeometry(.06, .5, .05);
 function bench() { const b = new THREE.Group();
@@ -664,6 +712,7 @@ function buildTile(t, tileKey) {
           if (hash(px, pz) < .55 || mappedTrees.some(([, x, z]) => Math.hypot(x - px, z - pz) < 3)) continue; if (world.buildings.some(b => Math.abs(b.p[0][0] - px) < 40 && insideBuilding(px, pz, b))) continue; tree(px, pz, g, 1, streetPalm); } }
     }
   }
+  // road markings: one merged mesh of white dashes down the middle of every car road (≥ 6 m wide)
   const dash = []; for (const r of t.r) { if (FOOT.has(r.k) || r.k === "service" || r.w < 6 || r.lanes === 1) continue;
     for (let i = 0; i < r.p.length - 1; i++) { const [x1, z1] = r.p[i], [x2, z2] = r.p[i + 1], len = Math.hypot(x2 - x1, z2 - z1); if (len < 4) continue;
       const ux = (x2 - x1) / len, uz = (z2 - z1) / len, nx = -uz * .08, nz = ux * .08;
@@ -685,6 +734,7 @@ function updateTiles(p) {
     else if (d > LOAD_R + 60 && t.g) { scene.remove(t.g); t.g.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !o.userData.shared) o.geometry.dispose(); }); t.g = null; }
   }
 }
+// ---- collisions: keep the walker RADIUS away from every building wall (slide along walls)
 const walls = [];
 for (const b of world.buildings) for (const ring of [b.p, ...(b.holes || [])]) {
   for (let i = 0; i < ring.length; i++) walls.push([ring[i], ring[(i + 1) % ring.length]]);
@@ -715,6 +765,8 @@ function unstick() {
 }
 const ROADSEG = []; for (const r of world.roads) for (let i = 0; i < r.p.length - 1; i++) ROADSEG.push([r.p[i], r.p[i + 1], r.w / 2 + 2.5]);
 const roadTiles = segmentTiles(ROADSEG, segment => segment[2]);
+// third-person camera (12 Dec): the chase camera used to sit inside the building behind you (the whole screen was a wall).
+// Walk back from the walker toward the wanted spot on the 2D footprints; stop short of the first wall below the camera's height.
 let chaseD = null, chaseNear = [], chaseAt = [1e9, 1e9];
 function chaseBack(want, vy, dt, ang = yaw, side = 0) {   // side: shoulder offset (m, to the right), reached gradually along the way back
   const px = cam.position.x, pz = cam.position.z, dx = Math.sin(ang), dz = Math.cos(ang), rx = Math.cos(ang), rz = -Math.sin(ang);
@@ -735,6 +787,9 @@ function collide(p) {
     if (d < RADIUS && d > 1e-6) { p.x = cx + ox / d * RADIUS; p.z = cz + oz / d * RADIUS; }
   }
 }
+// ---- the REAL city (7 Dec, the owner: "שאזהה את הבניינים כמו google street view"): Google Photorealistic 3D Tiles, streamed through
+// the owner's free Cesium ion account (asset 2275207). Our OSM blocks stay invisible underneath as the collision walls.
+// Ground height: the tiles are placed at the Mikve Israel origin, then a downward ray finds the real pavement and sets it to y = 0.
 let tilesR = null, realMode = false, groundFix = null;
 if (window.CESIUM_ION_TOKEN) {
   tilesR = new TilesRenderer();
@@ -748,12 +803,16 @@ if (window.CESIUM_ION_TOKEN) {
 const start = new THREE.Vector3(0, EYE, 0); let best = 1e9;
 for (const r of world.roads) for (const [x, z] of r.p) { const d = Math.hypot(x, z); if (d < best && !world.buildings.some(b => insideBuilding(x, z, b))) { best = d; start.set(x, EYE, z); } }
 cam.position.copy(start);
+// ---- controls: thumb-stick (walk) + drag (look); keyboard + mouse on desktop
 const stick = document.getElementById("stick"), knob = document.getElementById("knob"); let mv = {x: 0, y: 0}, sid = null, lid = null, last = null, yaw = evening ? -1.26 : 0, pitch = 0;
+// 16 Dec (E2): the walker used to start facing a fixed direction, often straight into a facade. Pick the heading with the longest clear view
+// (and some room behind, for the chase camera) by marching rays over the building footprints; ?yaw=<radians> still overrides it.
 function clearYaw(x, z) { const near = world.buildings.filter(b => b.p.some(([bx, bz]) => Math.abs(bx - x) < 70 && Math.abs(bz - z) < 70)); let bestA = 0, bestS = -1;
   const free = (a, max) => { for (let t = 1; t <= max; t += 1) { const px = x - Math.sin(a) * t, pz = z - Math.cos(a) * t; if (near.some(b => (b.h || 99) > 2.5 && insideBuilding(px, pz, b))) return t - 1; } return max; };
   for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, sc = Math.min(free(a, 60), 45) + .6 * Math.min(free(a + Math.PI, 12), 8) + .3 * Math.min(free(a + .6, 20), 20) + .3 * Math.min(free(a - .6, 20), 20); if (sc > bestS) { bestS = sc; bestA = a; } }
   return bestA; }
 if (!evening) { const qy = parseFloat(QS.get("yaw")); yaw = Number.isFinite(qy) ? qy : clearYaw(start.x, start.z); }
+// stick: its own touch + pointer handlers (iOS-safe), look: drag anywhere else
 function moveStick(cx0, cy0) { const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = cx0 - cx, dy = cy0 - cy; const d = Math.hypot(dx, dy); if (d > 50) { dx *= 50 / d; dy *= 50 / d; } knob.style.transform = `translate(${dx}px,${dy}px)`; mv = {x: dx / 50, y: dy / 50}; }
 const stopStick = () => { sid = null; mv = {x: 0, y: 0}; knob.style.transform = ""; };
 stick.addEventListener("touchstart", e => { e.preventDefault(); e.stopPropagation(); const t = e.changedTouches[0]; sid = t.identifier; moveStick(t.clientX, t.clientY); }, {passive: false});
@@ -771,8 +830,13 @@ addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); fo
 const realBtn = document.getElementById("realBtn"); realBtn.addEventListener("pointerdown", e => e.stopPropagation());
 realBtn.onclick = () => { if (!tilesR) return; realMode = !realMode; tilesR.group.visible = realMode; ground.visible = !realMode; for (const t of tiles.values()) if (t.g) { scene.remove(t.g); t.g = null; } updateTiles(cam.position); realBtn.textContent = realMode ? "🌍" : "✏️"; };
 if (tilesR) { realBtn.textContent = "✏️"; setInterval(() => { try { const a = tilesR.getAttributions ? tilesR.getAttributions() : []; document.getElementById("gcredit").textContent = "Google" + (a.length ? " · " + a.map(x => x.value).filter(v => typeof v === "string").join(" ").replace(/<[^>]+>/g, "").slice(0, 90) : ""); } catch (_) {} }, 3000); }
+// ---- the REAL avatar (9 Dec, the owner: "איפה הדמות... הוא לא זז"): the 3D model built from his own photos (TRELLIS, private file, never in git),
+// auto-skinned onto a standard humanoid skeleton (three.js example "Xbot", loaded from the three.js CDN) and driven by its idle/walk/run clips.
+// Each vertex follows its nearest bone in the idle pose (soft 2-bone blend). Falls back to the block figure if the private file isn't served.
 let ava = null;
 const FIT_VIEW = new URLSearchParams(location.search).has("fit");
+// 12 Dec: TRELLIS left a flat scrap of floor behind the right foot (94 vertices, 2-7 cm high, its own island in the mesh).
+// Drop every small island that lies flat on the ground; keep the body and anything raised (hands, props).
 function dropGroundBits(geo) {
   const p = geo.attributes.position, n = p.count, ix = geo.index && geo.index.array; if (!ix) return;
   const P = new Int32Array(n); for (let i = 0; i < n; i++) P[i] = i;
@@ -786,6 +850,8 @@ function dropGroundBits(geo) {
   geo.setIndex(keep);
 }
 const avaMsg = t => { const el = document.getElementById("gpsMsg"); if (el) el.textContent = t; };
+// 13 Dec: everyone walks as the mannequin by default. the owner's photo body loads only when HE picks it (?avatar=photo, remembered;
+// ?avatar=bot switches back), and only where it is served (1171; the public 1172 refuses avatar_out/).
 const MY_AV = evening && !QS.has("avatar") ? "bot" : (() => { const q = new URLSearchParams(location.search).get("avatar"); if (q === "bot" || q === "photo") localStorage.emetAvatar = q; return localStorage.emetAvatar === "photo" ? "photo" : "bot"; })();
 (async () => {
   avaMsg("הדמות שלך נטענת…");
@@ -807,7 +873,10 @@ const MY_AV = evening && !QS.has("avatar") ? "bot" : (() => { const q = new URLS
     const rig = x.scene; let xmesh = null, skel = null; rig.traverse(o => { if (o.isSkinnedMesh) { xmesh = xmesh || o; skel = skel || o.skeleton; } });
     const mixer = new THREE.AnimationMixer(rig), A = n => mixer.clipAction(x.animations.find(c => c.name === n));
     const idle = A("idle"), walk = A("walk"), run = A("run"); idle.play(); mixer.update(0);
+    // 12 Dec (the owner: "like GTA"): the scan holds a phone at the chest. Swinging those arms with the clips tore the sleeves,
+    // so the arms ride rigidly on the chest (see ARM below): he walks like someone reading his phone. ?fit = frozen bind pose + skeleton.
     rig.updateMatrixWorld(true);
+    // sizes: put both on the ground, same height
     const rb = new THREE.Box3().setFromObject(xmesh), gb = new THREE.Box3().setFromObject(g.scene), rh = rb.max.y - rb.min.y, gh = gb.max.y - gb.min.y;
     const holder = new THREE.Group(); holder.add(g.scene); g.scene.updateMatrixWorld(true);
     const S = rh / gh, gc = gb.getCenter(new THREE.Vector3()), rc = rb.getCenter(new THREE.Vector3());
@@ -850,6 +919,8 @@ const carpetBtn = document.getElementById("carpetBtn"); carpetBtn.addEventListen
 carpetBtn.onclick = () => { fly = !fly; carpetBtn.classList.toggle("on", fly); if (fly && gps) { navigator.geolocation.clearWatch(gid); gps = false; gpsTarget = null; document.getElementById("gpsBtn").classList.remove("on"); }
   if (!fly) unstick(); };
 if (new URLSearchParams(location.search).has("fly")) carpetBtn.onclick();
+// ---- retro mode (9 Dec, the owner liked a 90s-PC-game look): render at ~270 lines, then a reduced palette with ordered (Bayer) dithering
+// and a little extra saturation. The missing photoreal buildings read as a style, not a gap. Toggle with 📺 or ?retro.
 const RETRO_LINES = evening ? Math.min(820, Math.round(innerHeight*.89)) : 270;
 const halfOK = renderer.extensions.has("EXT_color_buffer_half_float") || renderer.extensions.has("EXT_color_buffer_float");   // older iPhones: 8-bit target (the dither hides the banding)
 const retroRT = new THREE.WebGLRenderTarget(2, 2, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType});
@@ -892,6 +963,8 @@ addEventListener("resize", retroSize); retroSize();
 const retroBtn = document.getElementById("retroBtn"); retroBtn.addEventListener("pointerdown", e => e.stopPropagation());
 retroBtn.onclick = () => { retro = !retro; retroBtn.classList.toggle("on", retro); };
 if (evening || new URLSearchParams(location.search).has("retro")) retroBtn.onclick();
+// ---- V0.2 (9 Dec): more than one person in the same world. Each phone posts its spot 4x a second to tools/serve.py
+// (api/presence, memory only) and gets everyone else back; they show as a coloured walker with a name tag. ?name=… sets yours.
 window.__emet = {cam, scene, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get streetOn() { return streetOn; }, get pano() { return panoSphere.userData.at && panoSphere.userData.at.id; }, get mv() { return mv; }};   // test hook (walk scripts from the console)
 const PEER_ID = sessionStorage.emetId || (sessionStorage.emetId = Math.random().toString(36).slice(2, 10));
 const qName = new URLSearchParams(location.search).get("name"); if (qName) localStorage.emetName = qName.slice(0, 24);
@@ -901,6 +974,9 @@ const peers = new Map();
 function nameTag(t) { const c = document.createElement("canvas"); c.width = 256; c.height = 64; const g = c.getContext("2d");
   g.fillStyle = "rgba(10,12,20,.72)"; g.beginPath(); g.roundRect(4, 8, 248, 48, 24); g.fill(); g.fillStyle = "#fff"; g.font = "600 30px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t || "אורח", 128, 33);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, depthWrite: false, fog: false})); s.scale.set(1.1, .275, 1); s.position.y = 2.15; return s; }
+// 12 Dec: peers get a real body: a clone of the walker rig (same skeleton and idle/walk/run clips). Each phone says which look it
+// uses (av: "photo" = the photo avatar, "bot" = the plain mannequin in the peer's colour; ?avatar=bot|photo). The capsule stays
+// only until the rig has loaded (or if it never does). Emoji reactions ride on the same 4x/s presence post.
 const EMOJI = ["👋", "😂", "❤️", "🔥", "👍", "😮"];
 let myEmo = "", myEs = 0, myEmoT = 0;
 function emoSprite(e) { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
@@ -920,6 +996,8 @@ function makePeer(p) {
   return {g, caps, legs, col, tag, name: p.name, tx: p.x, tz: p.z, tyaw: p.yaw, walk: false, run: false, av: p.av, rig: null, es: p.es, bubble: null};
 }
 function peerRig(q) {   // swap the capsule for a clone of the walker rig
+  // 13 Dec: other walkers are ALWAYS a mannequin in their own colour. (Before, a peer that said av:"photo" was drawn with the
+  // viewer's own photo body, so any guest could walk around as the owner.)
   const rig = SkeletonUtils.clone(ava.botTpl), mats = [];
   rig.traverse(o => { if (!o.isSkinnedMesh) return; o.frustumCulled = false; o.castShadow = true;
     o.material = o.material.clone(); o.material.color = q.col.clone(); mats.push(o.material); });
@@ -950,6 +1028,7 @@ setInterval(async () => {
     for (const [id, q] of peers) if (!seen.has(id)) { scene.remove(q.g); peers.delete(id); disposePeer(q); }
   } catch (_) {} finally { presBusy = false; }
 }, 250);
+// emoji: 😊 opens the row; a tap shows it over your own head and sends it to everyone for 3 s
 const emoBtn = document.getElementById("emoBtn"), emoBar = document.getElementById("emoBar"); let myBubble = null;
 for (const el of [emoBtn, emoBar]) el.addEventListener("pointerdown", e => e.stopPropagation());
 emoBtn.onclick = () => { emoBar.hidden = !emoBar.hidden; };
@@ -974,10 +1053,13 @@ function updatePeers(dt, now) { const f = Math.min(1, dt * 8), w = Math.min(1, d
       R.run.setEffectiveWeight(R.run.getEffectiveWeight() + (wR - R.run.getEffectiveWeight()) * w);
       R.idle.setEffectiveWeight(R.idle.getEffectiveWeight() + (wI - R.idle.getEffectiveWeight()) * w); R.mixer.update(dt); continue; }
     const s = q.walk ? Math.sin(now / 170) * .6 : 0; q.legs[0].rotation.x = s; q.legs[1].rotation.x = -s; q.g.position.y = q.walk ? Math.abs(Math.sin(now / 170)) * .04 : 0; } }
+// ---- loop
 let RAIN_AC = null;
+// 16 Dec: leaving the page (or iOS putting it in the back/forward cache) stops the render loop and audio and frees the GPU; coming back from the cache reloads
 addEventListener("pagehide", e => { renderer.setAnimationLoop(null); for (const c of [AC, RAIN_AC]) try { c && c.state !== "closed" && c.close(); } catch (_) {}
   if (!e.persisted) { try { renderer.dispose(); renderer.forceContextLoss(); } catch (_) {} } });
 addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+// Mikve Israel, blue hour. Coordinates follow the local road centreline.
 function eveningStreet(){
   const block=new THREE.Group(); scene.add(block);
   const road=world.roads.find(r=>r.k==="residential" && r.w===8 && r.p.some(([x,z])=>Math.hypot(x,z)<6));
@@ -1044,6 +1126,7 @@ function eveningStreet(){
       }
       g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));o.geometry=g;o.material=material;
     });
+    // Xbot's limbs are in centimetres in bone space. Attach a tapered jacket, trousers and shoes.
     const bones={};rig.traverse(b=>{if(b.isBone)bones[b.name.replace(/^mixamorig:?/,'')]=b});
     if(!bones.Spine)return;
     const jacket=i===5?0x503e39:coats[i%6],denim=i===5?0x526584:0x423e4a;
@@ -1214,6 +1297,8 @@ renderer.setAnimationLoop(now => {
       else ADAPT.done = true; window.__q = ADAPT.lvl; } }
   if (retro) { renderer.setRenderTarget(null); renderer.render(retroScene, retroCam); }
 });
+// ---- live Tel Aviv weather + time of day (7 Dec, the owner: "מזג האויר תתאימי למה שקורה עכשיו"): open-meteo, free, no key.
+// Night = dark sky, lit windows, glowing street lamps; rain = falling streaks + wet dark asphalt; clouds dim the sun.
 let WX = null; try { if(!evening) WX = (await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=32.06&longitude=34.77&current=temperature_2m,weather_code,is_day,cloud_cover,precipitation,wind_speed_10m&timezone=Asia%2FJerusalem")).json()).current; } catch (_) { WX = window.WX_SNAPSHOT || null; }
 { const q = new URLSearchParams(location.search).get("wx") || (evening ? "night,clear" : null);   // 12 Dec: ?wx=day|night|rain|clear to see a look without waiting for it
   const P = {day: {is_day: 1}, night: {is_day: 0}, clear: {cloud_cover: 0, weather_code: 0, precipitation: 0}, rain: {weather_code: 63, precipitation: 2, cloud_cover: 95}};
@@ -1223,11 +1308,15 @@ if (WX) {
   const night = !WX.is_day; let wet = WX.weather_code >= 51 && WX.weather_code <= 99 || WX.precipitation > 0, cloud = (WX.cloud_cover || 0) / 100;
   const sky = night ? new THREE.Color(evening ? 0x646c9c : 0x0e1626) : new THREE.Color(0xcfe0ec).lerp(new THREE.Color(0x9aa4ad), cloud * .8);
   scene.background = sky; scene.fog.color = sky.clone().lerp(new THREE.Color(night ? 0x1b2333 : 0xdfe7ea), .5); scene.fog.near = night ? 25 : 60; scene.fog.far = night ? 140 : LOAD_R;
+  // v2: the real sun for now (or ?t=HH:MM Israel time; a forced ?wx=day at night uses 13:30), then the matching sky photo
   { const tq = QS.get("t"), today = new Date().toLocaleDateString("en-CA", {timeZone: "Asia/Jerusalem"}), off = (new Date().getMonth() + 1) > 3 && (new Date().getMonth() + 1) < 11 ? "+03:00" : "+02:00";
     let when = tq ? new Date(`${today}T${tq.padStart(5, "0")}:00${off}`) : new Date(); let sp = sunAt(when);
     if (!night && sp.alt < .12 && !tq) { when = new Date(`${today}T13:30:00${off}`); sp = sunAt(when); }
     SUN.dir.copy(night ? new THREE.Vector3(.35, .75, -.45).normalize() : sp.dir); const low = !night && sp.alt < .3;
     const kind = night ? "night" : (wet || cloud > .75) ? "overcast" : low ? "dusk" : "day";
+    // the sunny sky photos contain the sun itself: at full strength the image light is a second, shadowless sun (flat, washed
+    // streets). Keep it as sky fill only; the shadow-casting light is the sun.
+    // (Poly Haven skies are not on an absolute scale: the moonlit one is nearly as bright as day, so night is scaled way down)
     loadSky(evening && night ? "dusk" : kind, evening && night ? .44 : night ? .06 : kind === "overcast" ? .75 : 1, night ? .075 : kind === "overcast" ? .62 : kind === "dusk" ? .45 : .49);
     renderer.toneMappingExposure = night ? 1.1 : wet ? 1.0 : 1.0;
     sun.color.set(night ? 0x9fb4e0 : low ? 0xffc48a : 0xfff1e0); }
@@ -1247,11 +1336,14 @@ if (WX) {
       pos.set([x, y, z, x + wind * L * .5, y - L, z + wind * L * .2], i * 6); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({color: night ? 0xa9bcd8 : 0xdfe6ee, transparent: true, opacity: night ? .55 : .4})); rain.userData = {spd, wind}; scene.add(rain);
+    // splashes: little rings that pop on the ground around you
     const S = 160, sg = new THREE.RingGeometry(.03, .045, 12); sg.rotateX(-Math.PI / 2);
     const sm = new THREE.MeshBasicMaterial({color: 0xdde6f0, transparent: true, opacity: .5, depthWrite: false});
     const splash = new THREE.InstancedMesh(sg, sm, S); splash.userData = {life: new Float32Array(S).map(() => Math.random())}; scene.add(splash); rain.userData.splash = splash;
+    // wet, mirror-like asphalt and pavement + puddle sheen
 
     scene.fog.near *= .6; scene.fog.far *= .75;
+    // rain sound: soft filtered noise, starts on the first touch (browsers need a tap before sound)
     addEventListener("pointerdown", function snd() { removeEventListener("pointerdown", snd); try { const ac = new AudioContext(), b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       RAIN_AC = ac; const s = ac.createBufferSource(); s.buffer = b; s.loop = true; const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = .4; const gN = ac.createGain(); gN.gain.value = .12; s.connect(f).connect(gN).connect(ac.destination); s.start(); } catch (_) {} });
   }
@@ -1268,6 +1360,7 @@ if (WX) {
   const labTex = canvasTex(512, 96, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = "rgba(10,10,10,.8)"; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.font = "bold 46px Arial"; g.textAlign = "center"; g.fillText("OneBar · אחד ↓", 256, 64); }, false);
   const lab = new THREE.Sprite(new THREE.SpriteMaterial({map: labTex, depthTest: false})); lab.scale.set(2.6, .5, 1); lab.position.set(BX, 4.1, BZ); scene.add(lab);
   window.__bar = {sign, x: BX, z: BZ}; }// ---- real street photos (the owner 7 Dec: "פתחי לי גישה לתמונות אמיתיות מהרחוב"): 119 geotagged, freely licensed photos from
+// Wikimedia Commons stand where they were taken, as small framed boards. Walk up to one and tap it to see the real place + its credit.
 window.__stage = "photos"; const PHOTOS = await (await fetch("data/ph.json")).json(), PHOTO_SRC = f => "data/ph/" + f;
 const loader = new THREE.TextureLoader(), boardGeo = new THREE.PlaneGeometry(1.5, 1.05), frameGeo = new THREE.BoxGeometry(1.62, 1.17, .05), postGeo = new THREE.CylinderGeometry(.03, .03, 1.6, 6);
 const frameMat = new THREE.MeshStandardMaterial({color: 0x0b0b0b}), blankMat = new THREE.MeshBasicMaterial({color: 0x9a958b});
@@ -1297,6 +1390,7 @@ addEventListener("pointerup", e => {
   pv.hidden = false;
 });
 document.getElementById("pvClose").onclick = () => pv.hidden = true;
+// ---- live location (the owner 7 Dec): your phone's GPS moves you in the world. It stays on the phone, nothing is sent anywhere.
 const gpsBtn = document.getElementById("gpsBtn"), gpsMsg = document.getElementById("gpsMsg");
 const KX = 111320 * Math.cos(world.origin[0] * Math.PI / 180), KY = 110574;
 gpsBtn.addEventListener("pointerdown", e => e.stopPropagation());
@@ -1313,7 +1407,10 @@ gpsBtn.onclick = async () => {
   }, err => { gpsMsg.textContent = err.code === 1 ? "צריך לאשר מיקום בהגדרות הדפדפן" : "אין אות GPS כרגע"; }, {enableHighAccuracy: true, maximumAge: 1000});
 };
 addEventListener("deviceorientation", e => { if (gps && e.webkitCompassHeading != null && lid === null) yaw = -e.webkitCompassHeading * Math.PI / 180; });
+// ---- STREET MODE (7 Dec): real 360° street photos from Mapillary (2023, CC BY-SA), like Street View. Walk, and the nearest
+// panorama wraps around you; step on and the next one fades in. Uses the owner's free Mapillary client token (kept off the public repo).
 window.__stage = "panos"; const PANOS = await fetch("data/panos.json").then(r => r.json()).catch(() => []);
+// two spheres in their own background scene: the new panorama fades in over the old one (no hard jump), the walker is drawn on top
 const bgScene = new THREE.Scene(); const sphGeo = new THREE.SphereGeometry(40, 48, 32); sphGeo.scale(-1, 1, 1);   // seen from inside, not mirrored
 const panoMat = new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false, fog: false}), oldMat = new THREE.MeshBasicMaterial({depthWrite: false, fog: false});
 const panoSphere = new THREE.Mesh(sphGeo, panoMat), oldSphere = new THREE.Mesh(sphGeo, oldMat); oldSphere.renderOrder = 0; panoSphere.renderOrder = 1; oldSphere.visible = false;
@@ -1324,6 +1421,9 @@ streetBtn.addEventListener("pointerdown", e => e.stopPropagation()); if (!window
 streetBtn.onclick = () => { if (!window.MAPILLARY_TOKEN) { mlyCredit.textContent = "מצב רחוב עובד בקישור האפליקציה"; return; }
   streetOn = !streetOn; streetBtn.classList.toggle("on", streetOn); panoSphere.visible = streetOn; ground.visible = !streetOn && !realMode;
   for (const t of tiles.values()) if (t.g) t.g.visible = !streetOn; for (const b of boards) b.userData.hideStreet = streetOn; if (rain) rain.visible = true; if (!streetOn) { panoId = null; mlyCredit.textContent = ""; } };
+// 9 Dec, the owner: "תקועה במקום בתמונות". Each photo used to load only once you reached it (1-2 s), so on Rothschild (a photo every
+// 1.5 m) only 1 in ~10 was ever shown and the picture froze. Now: the photos AHEAD of you preload in parallel, the switch is instant
+// once a photo is ready, and the check runs 4x a second. Up to 28 textures stay cached; older ones are freed.
 const panoCache = new Map();   // id -> {p: Promise, tex, creator}
 const PHONE = matchMedia("(pointer:coarse)").matches, PANO_RES = PHONE ? "thumb_1024_url" : "thumb_2048_url", PANO_KEEP = PHONE ? 24 : 36;   // phones: 2 MB a photo, not 8
 const texLoader = new THREE.TextureLoader().setCrossOrigin("anonymous");
@@ -1350,10 +1450,12 @@ function streetTick() {
   const near = best && bd <= 30;
   const usePhoto = v => { panoSphere.visible = v; for (const t of tiles.values()) if (t.g) t.g.visible = !v; ground.visible = !v && !realMode; };   // between photos: the drawn street
   if (!near) { usePhoto(false); mlyCredit.textContent = "מחוץ לצילומים, רחוב מצויר"; panoId = null; return; }
+  // preload: the nearest one plus the next photos ahead (every ~3 m, up to ~24 m), at most 4 downloads at a time
   const ahead = PANOS.map(p => { const dx = p.x - px, dz = p.z - pz, d = Math.hypot(dx, dz); return {p, d, fwd: (dx * fx + dz * fz) / Math.max(d, 1e-3)}; })
     .filter(o => o.d < 60 && (o.fwd > .35 || o.d < 4)).sort((a, b) => a.d - b.d);
   let last = -9; const want = [best]; for (const o of ahead) if (o.d - last >= 3.5) { want.push(o.p); last = o.d; if (want.length >= 14) break; }
   for (const p of want) { if (panoCache.has(p.id)) { panoLoad(p); continue; } if (inFlight >= 6) break; inFlight++; panoLoad(p).p.finally(() => inFlight--); }
+  // show the nearest photo that is READY (the nearest itself if loaded, else the closest loaded one within 12 m)
   let show = null; const e0 = panoCache.get(best.id); if (e0 && e0.tex) show = {p: best, e: e0};
   if (!show) { let sd = 12; for (const p of PANOS) { const e = panoCache.get(p.id); if (!e || !e.tex) continue; const d = Math.hypot(p.x - px, p.z - pz); if (d < sd) { sd = d; show = {p, e}; } } }
   if (!show) { if (!panoId) usePhoto(false); return; }   // keep the drawn street until a photo is actually ready (no blank sphere)
@@ -1386,6 +1488,8 @@ setInterval(drawMini, 250);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(r => r.update()).catch(() => {});   // always re-check sw.js itself
 </script>
 <script>
+// 16 Dec (E3): the loading cover is plain HTML, so it shows at once. It clears when the sky is ready (first frames drawn) or after 9 s, whichever is first;
+// after 25 s of nothing it says so instead of staying blank.
 (() => { const t0 = performance.now(), el = document.getElementById("boot"); if (!el) return; const iv = setInterval(() => { const dt = performance.now() - t0;
   if (((window.__envOK || window.__envFail) && (window.__fc || 0) > 3) || dt > 9000 && (window.__fc || 0) > 3) { clearInterval(iv); el.style.opacity = 0; setTimeout(() => el.remove(), 700); }
   else if (dt > 25000) document.getElementById("boottxt").textContent = "Still loading… if nothing happens, reload the page"; }, 200); })();
