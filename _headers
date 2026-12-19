@@ -1,0 +1,14 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: geolocation=(self), camera=(), microphone=()
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+/data/ph/*
+  Cache-Control: public, max-age=31536000, immutable
+/data/*.json
+  Cache-Control: public, max-age=3600
