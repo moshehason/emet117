@@ -99,13 +99,14 @@ jobs:
           git checkout -b "$branch"
           git commit -m "Copilot: $(cat /tmp/task-title.txt)"
           git push origin "$branch"
-          url=$(gh pr create --title "Copilot: $(cat /tmp/task-title.txt)" \
-            --body "Automated task from TASKS.md.
-
-$(cat /tmp/task-body.txt)
-
-Review the diff before merging. Nothing is merged automatically." \
-            --base main --head "$branch")
+          {
+            echo "Automated task from TASKS.md."
+            echo
+            cat /tmp/task-body.txt
+            echo
+            echo "Review the diff before merging. Nothing is merged automatically."
+          } > /tmp/pr-body.md
+          url=$(gh pr create --title "Copilot: $(cat /tmp/task-title.txt)" --body-file /tmp/pr-body.md --base main --head "$branch")
           echo "pr_url=$url" >> "$GITHUB_OUTPUT"
           echo "PR: $url" >> "$GITHUB_STEP_SUMMARY"
 
