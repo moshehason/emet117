@@ -107,9 +107,9 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfe0ec); scene.fog = new THREE.Fog(0xdfe7ea, 70, LOAD_R);
 const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 600); cam.rotation.order = "YXZ";
 const view = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);   // third-person camera behind the walker
-// ---- the walker = the owner (7 Dec, his own description): 46, slim and healthy, BALD with a full beard, tattoos on head, arms and legs,
-// an oversized white t-shirt, black Nike shorts, Nike SB shoes, white high socks to just under the knee. Stylised-realistic
-// (GTA-like proportions, smooth shading); a tattoo texture is drawn on the skin. Later: replace with a photo-scanned model.
+// ---- the walker: neutral avatar
+// neutral outfit and proportions.
+// stylised proportions, smooth shading.
 const tatTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#c48f6c"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(25,30,40,.75)"; g.lineWidth = 3;
   for (let i = 0; i < 26; i++) { g.beginPath(); const x = Math.random() * w, y = Math.random() * h, r = 6 + Math.random() * 22;
     if (i % 3 == 0) { g.arc(x, y, r, 0, Math.PI * 2); } else if (i % 3 == 1) { g.moveTo(x, y); g.bezierCurveTo(x + r, y - r, x + 2 * r, y + r, x + 3 * r, y); } else { g.rect(x, y, r, r * .6); } g.stroke(); }
