@@ -1,0 +1,153 @@
+name: Copilot EMET Loop
+
+# Continuous queue runner for EMET.
+# Each run takes exactly ONE task from TASKS.md, does it, and returns the change
+# as a pull request. It then marks the task and dispatches the next run.
+# Hard stops: queue empty, the same task failing twice, or a Copilot credits/quota error.
+# It never pushes code to main: only TASKS.md bookkeeping is committed there.
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "Optional note for this run"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: copilot-emet-loop
+  cancel-in-progress: false
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pick one task
+        id: pick
+        run: |
+          set -euo pipefail
+          line=$(grep -n '^- \[ \]' TASKS.md | head -1 || true)
+          if [ -z "$line" ]; then
+            echo "empty=true" >> "$GITHUB_OUTPUT"
+            echo "Queue is empty. Loop stops here." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          num=${line%%:*}
+          echo "empty=false" >> "$GITHUB_OUTPUT"
+          echo "num=$num" >> "$GITHUB_OUTPUT"
+          echo "$line" | sed 's/^[0-9]*://' > /tmp/task-line.txt
+          awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2}' /tmp/task-line.txt > /tmp/task-title.txt
+          awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/,"",$3); print $3}' /tmp/task-line.txt > /tmp/task-body.txt
+          awk -F'|' '{print $4}' /tmp/task-line.txt | grep -o '[0-9]*' | head -1 > /tmp/task-attempts.txt || echo 0 > /tmp/task-attempts.txt
+          echo "title=$(cat /tmp/task-title.txt)" >> "$GITHUB_OUTPUT"
+          echo "attempts=$(cat /tmp/task-attempts.txt)" >> "$GITHUB_OUTPUT"
+          echo "Task: $(cat /tmp/task-title.txt)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Copilot CLI
+        if: steps.pick.outputs.empty == 'false'
+        run: npm install -g @github/copilot
+
+      - name: Run Copilot on this task
+        id: agent
+        if: steps.pick.outputs.empty == 'false'
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          copilot -p "$(cat /tmp/task-body.txt). Work only inside this repository. Do not run git push, gh, or network commands." -s \
+            --allow-tool='write, shell(git status), shell(git diff:*), shell(git log:*)' \
+            --deny-tool='shell(git push), shell(gh:*), shell(git remote:*), shell(curl:*), shell(wget:*)' \
+            > /tmp/copilot-out.txt 2>&1 || echo "agent_exit=$?" >> "$GITHUB_OUTPUT"
+          if grep -qiE 'quota|rate limit|payment required|insufficient credits|exceeded your' /tmp/copilot-out.txt; then
+            echo "quota=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "quota=false" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "### Copilot output"
+            echo '```'
+            head -c 15000 /tmp/copilot-out.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit changes to a branch and open a pull request
+        id: pr
+        if: steps.pick.outputs.empty == 'false' && steps.agent.outputs.quota != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add -A
+          git diff --cached --quiet && { echo "pr_url=" >> "$GITHUB_OUTPUT"; echo "no changes" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          slug=$(cat /tmp/task-title.txt | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | cut -c1-40 | sed -e 's/-\{1,\}$//' -e 's/^-\{1,\}//')
+          branch="copilot/${slug:-task}-${{ github.run_id }}"
+          git config user.name "Copilot Loop"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -m "Copilot: $(cat /tmp/task-title.txt)"
+          git push origin "$branch"
+          url=$(gh pr create --title "Copilot: $(cat /tmp/task-title.txt)" \
+            --body "Automated task from TASKS.md.
+
+$(cat /tmp/task-body.txt)
+
+Review the diff before merging. Nothing is merged automatically." \
+            --base main --head "$branch")
+          echo "pr_url=$url" >> "$GITHUB_OUTPUT"
+          echo "PR: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update the queue
+        if: steps.pick.outputs.empty == 'false'
+        run: |
+          set -euo pipefail
+          git fetch origin main && git checkout -B main origin/main
+          if [ "${{ steps.agent.outputs.quota }}" = "true" ]; then
+            echo "Stopping: Copilot reported a credits/quota problem. The task stays pending." >> "$GITHUB_STEP_SUMMARY"
+            echo "stop=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ -n "${{ steps.pr.outputs.pr_url }}" ]; then
+            sed -i "${{ steps.pick.outputs.num }}s/^- \[ \]/- [x]/" TASKS.md
+            echo "Marked done: $(cat /tmp/task-title.txt)" >> "$GITHUB_STEP_SUMMARY"
+            echo "stop=false" >> "$GITHUB_ENV"
+          else
+            att=$(cat /tmp/task-attempts.txt); att=$((att+1))
+            if [ "$att" -ge 2 ]; then
+              sed -i "${{ steps.pick.outputs.num }}s/^- \[ \]/- [!]/" TASKS.md
+              echo "Blocked after two failures: $(cat /tmp/task-title.txt)" >> "$GITHUB_STEP_SUMMARY"
+              echo "stop=true" >> "$GITHUB_ENV"
+            else
+              sed -i "${{ steps.pick.outputs.num }}s/attempts=[0-9]*/attempts=$att/" TASKS.md
+              echo "Failed once, will retry once: $(cat /tmp/task-title.txt)" >> "$GITHUB_STEP_SUMMARY"
+              echo "stop=false" >> "$GITHUB_ENV"
+            fi
+          fi
+          git add TASKS.md
+          git -c user.name="Copilot Loop" -c user.email="actions@users.noreply.github.com" commit -m "queue: update TASKS.md after run ${{ github.run_id }}"
+          git push origin main
+
+      - name: Dispatch the next run
+        if: steps.pick.outputs.empty == 'false' && env.stop == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if grep -q '^- \[ \]' TASKS.md; then
+            gh workflow run copilot-loop.yml --ref main -f note="auto chain from run ${{ github.run_id }}"
+            echo "Next run dispatched." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Queue is empty after this task. Chain ends." >> "$GITHUB_STEP_SUMMARY"
+          fi
