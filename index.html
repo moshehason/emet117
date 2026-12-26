@@ -57,7 +57,7 @@
 <div id="stick"><div id="knob"></div></div>
 <div id="photoView" hidden><img id="pvImg" alt=""><div id="pvCap"></div><button id="pvClose">✕</button></div><button id="streetBtn">📷</button><div id="mlyCredit"></div><button id="realBtn">🌍</button><div id="gcredit"></div><button id="viewBtn">👁</button><button id="carpetBtn" title="שטיח מעופף">🧞</button><button id="retroBtn" title="מצב רטרו">📺</button><button id="gpsBtn">📍 מיקום חי</button><button id="emoBtn" title="תגובה">😊</button><button id="runBtn" title="ריצה">🏃</button><div id="emoBar" hidden></div><div id="gpsMsg"></div><div id="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · street photos <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> CC BY-SA · <a href="about.html" target="_blank" rel="noopener">About</a></div>
 <script>window.__errs = []; addEventListener("error", e => __errs.push(String(e.message) + " @" + (e.lineno || "")));  addEventListener("unhandledrejection", e => __errs.push("rejected: " + String(e.reason && (e.reason.stack || e.reason))));</script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
 <script type="module">
 // EMET V0.1: first-person walk through a real 500×500 m of Tel Aviv (OSM). Portrait, 1.4 m/s, collisions, tiles loaded by distance,
 // no teleport. Left thumb = walk stick, drag anywhere else = look. Desktop: WASD + mouse drag.
@@ -794,7 +794,7 @@ let tilesR = null, realMode = false, groundFix = null;
 if (window.CESIUM_ION_TOKEN) {
   tilesR = new TilesRenderer();
   tilesR.registerPlugin(new CesiumIonAuthPlugin({apiToken: window.CESIUM_ION_TOKEN, assetId: "2275207", autoRefreshToken: true}));
-  tilesR.registerPlugin(new GLTFExtensionsPlugin({dracoLoader: new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/")}));
+  tilesR.registerPlugin(new GLTFExtensionsPlugin({dracoLoader: new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/libs/draco/gltf/")}));
   tilesR.registerPlugin(new ReorientationPlugin({lat: world.origin[0] * Math.PI / 180, lon: world.origin[1] * Math.PI / 180, height: 0, up: "+y", recenter: true}));
   tilesR.registerPlugin(new TilesFadePlugin());
   tilesR.errorTarget = matchMedia("(pointer:coarse)").matches ? 14 : 8;
