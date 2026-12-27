@@ -96,7 +96,7 @@ function facadeTex(lit = 0.22) {
   for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
     const px = k * w / cols + (w / cols - ww) / 2, py = r * h / rows + (h / rows - wh) / 2;
     const on = Math.random() < lit;
-    x.fillStyle = on ? (Math.random() < .5 ? '#ffd79a' : '#bfe2ff') : '#0d1116';
+    x.fillStyle = on ? (Math.random() < .5 ? '#ffd79a' : '#bfe2ff') : (Math.random() < .3 ? '#232b36' : '#1a2029');
     x.fillRect(px, py, ww, wh);
     x.strokeStyle = 'rgba(24,20,18,.9)'; x.lineWidth = 3; x.strokeRect(px, py, ww, wh);
   }
