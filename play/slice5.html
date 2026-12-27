@@ -407,8 +407,11 @@ smile.position.set(-4.2, 2.6, 3.2); smile.rotation.y = Math.PI / 2; room.add(smi
 // ---------- the character: CC0 robot from Quaternius, with its own animation set
 let player = null;   // the controller's capsule becomes the player once it is ready
 // a soft fill that travels with him, so the character reads at night without flattening the street
-const playerFill = new THREE.PointLight(0xffe4c4, 7.5, 7.5, 2);
+const playerFill = new THREE.PointLight(0xffe4c4, 13, 8.5, 2);
 playerFill.position.set(-9, 2.3, 13); scene.add(playerFill);
+// rim light on the far side of him, so his outline separates from the street at night
+const playerRim = new THREE.PointLight(0x9fc4ff, 5.5, 6.5, 2);
+playerRim.position.set(-9, 2.4, 10); scene.add(playerRim);
 let mixer = null, actions = {}, current = null;
 const state = { move: new THREE.Vector2(), yaw: Math.PI, pitch: .16, run: false, jump: 0, view: 0, speed: 0 };
 const loadEl = document.getElementById('load');
@@ -424,7 +427,7 @@ function loadCharacter(url, scale, aliases, onFail) {
     const palette = {
       skin:    { color: 0x8a5637, roughness: 0.75 },
       face:    { color: 0xf2ece0, roughness: 0.5 },
-      black:   { color: 0x2b2f38, roughness: 0.6 },
+      black:   { color: 0x3d4450, roughness: 0.55 },
       details: { color: 0x565c68, roughness: 0.6 },
       belt:    { color: 0x1a1f2b, roughness: 0.5 },
       shirt:   { color: 0xe9ebef, roughness: 0.55 },
@@ -497,6 +500,16 @@ loader.load('./suitman.glb', async gltf => {
     bindLookEvents: false,
     camLookAtHeightRatio: 0.82,
     minCamDistance: 70, maxCamDistance: 430
+  });
+  // the pack's single textured material is a navy suit that goes near-black at night;
+  // a light self-lift on his own map keeps him readable without brightening the street
+  gltf.scene.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(m => {
+      if (m.map) { m.emissiveMap = m.map; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 0.22; m.color.multiplyScalar(2.1); }
+      m.needsUpdate = true;
+    });
   });
   window.__initMs = Math.round(performance.now() - initT0);
   player = ctrl.getPlayerCapsule();
@@ -646,7 +659,8 @@ function frame() {
     fillDir.subVectors(camera.position, player.position).setY(0);
     if (fillDir.lengthSq() < 1e-4) fillDir.set(0, 0, 1);
     fillDir.normalize();
-    playerFill.position.set(player.position.x + fillDir.x * 1.4, player.position.y + 1.7, player.position.z + fillDir.z * 1.4);
+    playerFill.position.set(player.position.x + fillDir.x * 1.3, player.position.y + 1.6, player.position.z + fillDir.z * 1.3);
+    playerRim.position.set(player.position.x - fillDir.x * 1.5, player.position.y + 1.9, player.position.z - fillDir.z * 1.5);
     window.__pos = [player.position.x, player.position.y, player.position.z].map(v => +v.toFixed(2));
     if (DBG) document.getElementById('where').textContent = 'pos ' + window.__pos.join(',') + ' anim ' + (ctrl.getCurrentPlayerAnimationName ? ctrl.getCurrentPlayerAnimationName() : '?');
   }
