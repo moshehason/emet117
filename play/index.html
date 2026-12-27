@@ -14,12 +14,15 @@
   html,body{margin:0;padding:0;width:100%;height:100%;background:#0b0b0b;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
   #unity-container{position:fixed;inset:0;width:100%;height:100%;background:#0b0b0b}
   #unity-canvas{display:block;width:100%;height:100%;background:#0b0b0b;outline:none;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-  #unity-loading-bar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-  /* the logo IS the loading bar: a dim copy underneath, the lit copy clipped to the load progress */
-  #unity-progress-bar-empty{width:min(78vw,300px);height:calc(min(78vw,300px)*0.5);margin:0;border:0;
-    position:relative;background:url(logo.jpg) center/100% 100% no-repeat;opacity:.28}
-  #unity-progress-bar-full{width:0%;height:100%;position:absolute;left:0;top:0;
-    background:url(logo.jpg) left center/min(78vw,300px) calc(min(78vw,300px)*0.5) no-repeat;opacity:1}
+  /* The logo IS the loading bar: a dim copy underneath, a bright copy on top clipped to the progress,
+     so the word fills left to right from dark to full yellow. It stays up for a minimum time so even a
+     cached instant load shows the fill instead of a flash. */
+  #unity-loading-bar{position:fixed;inset:0;background:#0b0b0b;display:flex;align-items:center;justify-content:center;
+    z-index:5;transition:opacity .45s ease}
+  #unity-progress-bar-empty{width:min(78vw,340px);aspect-ratio:1774/887;position:relative;
+    background:url(logo.jpg) center/100% 100% no-repeat;filter:grayscale(1) brightness(.5);opacity:.40}
+  #unity-progress-bar-full{position:absolute;inset:0;background:url(logo.jpg) center/100% 100% no-repeat;
+    -webkit-clip-path:inset(0 100% 0 0);clip-path:inset(0 100% 0 0)}
   #unity-warning{position:absolute;left:50%;top:5%;transform:translate(-50%);background:#fff;color:#000;padding:10px;display:none;font:14px system-ui,sans-serif}
 </style>
 </head>
@@ -32,7 +35,7 @@
 <script>
   // The word, once, on the first touch: iOS will not play audio before a real gesture.
   var emetSpoken = false;
-  var emetAudio = new Audio("emet-voice-v5.mp3")   // bump when the audio file changes: the CDN caches it hard;
+  var emetAudio = new Audio("emet-voice-v5.mp3");   // a new name every time the audio changes: the CDN caches it hard
   emetAudio.preload = "auto";
   emetAudio.volume = 1;
   function emetVoice() {
@@ -59,7 +62,25 @@
   }
   fit();
   var bar = document.querySelector("#unity-loading-bar");
-  var progress = document.querySelector("#unity-progress-bar-full");
+  var lit = document.querySelector("#unity-progress-bar-full");
+  // The fill: the real load progress, but never faster than the minimum, so the word always visibly fills.
+  var realP = 0, ready = false, startedAt = (window.performance && performance.now) ? performance.now() : Date.now();
+  var MIN_MS = 2400;
+  function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function paint() {
+    var elapsed = now() - startedAt;
+    var floorP = Math.min(1, elapsed / MIN_MS);
+    var p = Math.min(1, Math.max(realP, floorP));
+    var clip = "inset(0 " + (100 - p * 100).toFixed(2) + "% 0 0)";
+    lit.style.webkitClipPath = clip; lit.style.clipPath = clip;
+    if (ready && p >= 0.999) {
+      bar.style.opacity = "0";
+      setTimeout(function () { bar.style.display = "none"; }, 500);
+      return;
+    }
+    requestAnimationFrame(paint);
+  }
+  requestAnimationFrame(paint);
   function warn(msg) { var el = document.querySelector("#unity-warning"); el.textContent = msg; el.style.display = "block"; setTimeout(function () { el.style.display = "none"; }, 5000); }
   createUnityInstance(canvas, {
     dataUrl: "EMET WebGL.data",
@@ -70,15 +91,15 @@
     productName: "EMET",
     productVersion: "1.0",
     showBanner: function (msg, type) { if (type === "error") console.error(msg); warn(msg); }
-  }, function (p) { progress.style.width = (100 * p) + "%"; }).then(function (instance) {
-    bar.style.display = "none";
+  }, function (p) { realP = p; }).then(function (instance) {
+    ready = true;
     window.unityInstance = instance;
     window.addEventListener("resize", fit);
     window.addEventListener("orientationchange", function () { setTimeout(fit, 150); setTimeout(fit, 600); });
     if (window.visualViewport) window.visualViewport.addEventListener("resize", fit);
     if (window.ResizeObserver) new ResizeObserver(fit).observe(container);
     setTimeout(fit, 300);
-  }).catch(function (message) { warn(message); });
+  }).catch(function (message) { ready = true; warn(message); });
 </script>
 </body>
 </html>
