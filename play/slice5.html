@@ -212,21 +212,21 @@ const room = new THREE.Group(); room.position.set(-19.5, 0, 0); bar.add(room);
 const roomMat = new THREE.MeshStandardMaterial({ color: 0x3a1216, roughness: .92 });
 roomMat.emissive = new THREE.Color(0x2a080c); roomMat.emissiveIntensity = .55;
 
-const rf = new THREE.Mesh(new THREE.BoxGeometry(13, .2, 13),
+const rf = new THREE.Mesh(new THREE.BoxGeometry(9, .2, 9),
   new THREE.MeshStandardMaterial({ color: 0x1a1010, roughness: 1 }));
 rf.position.y = -.1; rf.receiveShadow = true; room.add(rf);
-for (const [px, pz, w, d] of [[0, -6.5, 13, .4], [0, 6.5, 13, .4], [-6.5, 0, .4, 13], [6.5, -4.4, .4, 4.2], [6.5, 4.4, .4, 4.2]]) {
+for (const [px, pz, w, d] of [[0, -4.5, 9, .4], [0, 4.5, 9, .4], [-4.5, 0, .4, 9], [4.5, -2.9, .4, 3.2], [4.5, 2.9, .4, 3.2]]) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, 4.2, d), roomMat);
   m.position.set(px, 2.1, pz); m.receiveShadow = true; room.add(m); addBox(m);
 }
-const ceil = new THREE.Mesh(new THREE.BoxGeometry(13, .2, 13), roomMat); ceil.position.y = 4.2; room.add(ceil);
-const innerLintel = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.8, 4.6), roomMat);
-innerLintel.position.set(6.5, 3.3, 0); room.add(innerLintel);
+const ceil = new THREE.Mesh(new THREE.BoxGeometry(9, .2, 9), roomMat); ceil.position.y = 4.2; room.add(ceil);
+const innerLintel = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.8, 2.4), roomMat);
+innerLintel.position.set(4.5, 3.3, 0); room.add(innerLintel);
 const redLight = new THREE.PointLight(0xff3a44, 34, 18, 2); redLight.position.set(0, 3.2, 0); room.add(redLight);
 const warm = new THREE.PointLight(0xffb27a, 12, 12, 2); warm.position.set(3.4, 2.4, 0); room.add(warm);
 const counter = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 7),
   new THREE.MeshStandardMaterial({ color: 0x4a2716, roughness: .55 }));
-counter.position.set(-4.4, .55, 0); counter.castShadow = true; room.add(counter); addBox(counter);
+counter.position.set(-3.2, .55, 0); counter.castShadow = true; room.add(counter); addBox(counter);
 const ball = new THREE.Mesh(new THREE.SphereGeometry(.42, 24, 16),
   new THREE.MeshStandardMaterial({ color: 0xe6ecff, metalness: 1, roughness: .1 }));
 ball.position.set(0, 3.4, 0); room.add(ball);
@@ -234,11 +234,11 @@ const bulbGeo = new THREE.SphereGeometry(.07, 8, 6);
 for (let s = 0; s < 4; s++) for (let k = 0; k < 11; k++) {
   const t = k / 10, col = new THREE.Color().setHSL((s * .23 + t * .5) % 1, .9, .62);
   const b = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: col }));
-  b.position.set(-6 + t * 12, 3.5 - Math.sin(t * Math.PI) * .35, -4.5 + s * 3); room.add(b);
+  b.position.set(-4.2 + t * 8.4, 3.5 - Math.sin(t * Math.PI) * .35, -3.2 + s * 2.1); room.add(b);
 }
 const smile = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
   new THREE.MeshBasicMaterial({ map: signTex('☺', '#7dff8a', 128, 128, 84), transparent: true }));
-smile.position.set(-6.2, 2.6, 4.4); smile.rotation.y = Math.PI / 2; room.add(smile);
+smile.position.set(-4.2, 2.6, 3.2); smile.rotation.y = Math.PI / 2; room.add(smile);
 
 // ---------- the character: CC0 robot from Quaternius, with its own animation set
 const player = new THREE.Group(); scene.add(player);
