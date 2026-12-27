@@ -205,11 +205,10 @@ for (const z of [-4.2, 4.2]) {
   sconce.position.set(-12.2, 3.9, z); bar.add(sconce);
   const pl = new THREE.PointLight(0xffb070, 14, 10, 2); pl.position.set(-11.6, 3.8, z); bar.add(pl);
 }
-// keep the room's outside walls from showing as a black box from the street
-roomMat.emissive = new THREE.Color(0x2a080c); roomMat.emissiveIntensity = .55;
 
 const room = new THREE.Group(); room.position.set(-19.5, 0, 0); bar.add(room);
 const roomMat = new THREE.MeshStandardMaterial({ color: 0x3a1216, roughness: .92 });
+roomMat.emissive = new THREE.Color(0x2a080c); roomMat.emissiveIntensity = .55;
 const rf = new THREE.Mesh(new THREE.BoxGeometry(13, .2, 13),
   new THREE.MeshStandardMaterial({ color: 0x1a1010, roughness: 1 }));
 rf.position.y = -.1; rf.receiveShadow = true; room.add(rf);
