@@ -211,15 +211,17 @@ for (const z of [-4.2, 4.2]) {
 const room = new THREE.Group(); room.position.set(-19.5, 0, 0); bar.add(room);
 const roomMat = new THREE.MeshStandardMaterial({ color: 0x3a1216, roughness: .92 });
 roomMat.emissive = new THREE.Color(0x2a080c); roomMat.emissiveIntensity = .55;
-roomMat.side = THREE.BackSide; // walls only exist from inside, so the street sees into the bar
+
 const rf = new THREE.Mesh(new THREE.BoxGeometry(13, .2, 13),
   new THREE.MeshStandardMaterial({ color: 0x1a1010, roughness: 1 }));
 rf.position.y = -.1; rf.receiveShadow = true; room.add(rf);
-for (const [px, pz, w, d] of [[0, -6.5, 13, .4], [0, 6.5, 13, .4], [-6.5, 0, .4, 13], [6.5, 0, .4, 13]]) {
+for (const [px, pz, w, d] of [[0, -6.5, 13, .4], [0, 6.5, 13, .4], [-6.5, 0, .4, 13], [6.5, -4.4, .4, 4.2], [6.5, 4.4, .4, 4.2]]) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, 4.2, d), roomMat);
   m.position.set(px, 2.1, pz); m.receiveShadow = true; room.add(m); addBox(m);
 }
 const ceil = new THREE.Mesh(new THREE.BoxGeometry(13, .2, 13), roomMat); ceil.position.y = 4.2; room.add(ceil);
+const innerLintel = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.8, 4.6), roomMat);
+innerLintel.position.set(6.5, 3.3, 0); room.add(innerLintel);
 const redLight = new THREE.PointLight(0xff3a44, 34, 18, 2); redLight.position.set(0, 3.2, 0); room.add(redLight);
 const warm = new THREE.PointLight(0xffb27a, 12, 12, 2); warm.position.set(3.4, 2.4, 0); room.add(warm);
 const counter = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 7),
