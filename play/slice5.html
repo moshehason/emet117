@@ -398,6 +398,9 @@ smile.position.set(-4.2, 2.6, 3.2); smile.rotation.y = Math.PI / 2; room.add(smi
 // ---------- the character: CC0 robot from Quaternius, with its own animation set
 const player = new THREE.Group(); scene.add(player);
 player.position.set(-9, 0, 12);
+// a soft fill that travels with him, so the character reads at night without flattening the street
+const playerFill = new THREE.PointLight(0xbcd2ff, 3.2, 6.5, 2);
+playerFill.position.set(0.4, 2.3, 1.1); player.add(playerFill);
 let mixer = null, actions = {}, current = null;
 const state = { move: new THREE.Vector2(), yaw: Math.PI, pitch: .16, run: false, jump: 0, view: 0, speed: 0 };
 const loadEl = document.getElementById('load');
@@ -408,6 +411,25 @@ const loader = new GLTFLoader();
 function loadCharacter(url, scale, aliases, onFail) {
   loader.load(url, gltf => {
     const model = gltf.scene;
+    // the pack ships a near-black palette (skin 0.013 grey, suit 0.005), which reads as a
+    // silhouette at night; set the character's own materials to values that read
+    const palette = {
+      skin:    { color: 0x8a5637, roughness: 0.75 },
+      face:    { color: 0xf2ece0, roughness: 0.5 },
+      black:   { color: 0x2b2f38, roughness: 0.6 },
+      details: { color: 0x565c68, roughness: 0.6 },
+      belt:    { color: 0x1a1f2b, roughness: 0.5 },
+      shirt:   { color: 0xe9ebef, roughness: 0.55 },
+      hair:    { color: 0x4a3520, roughness: 0.7 }
+    };
+    model.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of list) {
+        const p = palette[(m.name || '').toLowerCase()];
+        if (p) { m.color = new THREE.Color(p.color); m.roughness = p.roughness; m.needsUpdate = true; }
+      }
+    });
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     model.scale.setScalar(scale);
     model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
