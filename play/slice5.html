@@ -39,6 +39,7 @@
   [data-a=jump]{bottom:0;left:66px}
   [data-a=use]{left:0;top:66px}
   [data-a=run]{right:0;top:66px}
+  .sqg{display:block;width:15px;height:15px;border:2.5px solid #ffc7e2;border-radius:2px;margin:3px 0}
   .tri b{color:#8ef0b6}.cir b{color:#ff8f8f}.cro b{color:#dfe3ff}.squ b{color:#ffc7e2}
   #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#08080b;
     color:#e8e2c8;letter-spacing:.5em;font-size:15px;transition:opacity .5s;z-index:5}
@@ -57,7 +58,7 @@
 <div id="pad"><div id="knob"><i></i></div></div>
 <div id="look"></div>
 <div id="btns">
-  <div class="btn squ" data-a="use"><b>□</b>USE</div>
+  <div class="btn squ" data-a="use"><b class="sqg"></b>USE</div>
   <div class="btn tri" data-a="view"><b>△</b>VIEW</div>
   <div class="btn cir" data-a="run"><b>○</b>RUN</div>
   <div class="btn cro" data-a="jump"><b>✕</b>JUMP</div>
@@ -192,6 +193,20 @@ const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6),
   new THREE.MeshBasicMaterial({ map: signTex('ONE BAR', '#ff4fa3'), transparent: true }));
 sign.position.set(-12.3, 4.6, 0); sign.rotation.y = Math.PI / 2; bar.add(sign);
 const doorLight = new THREE.PointLight(0xff8a66, 26, 14, 2); doorLight.position.set(-11.4, 2.7, 0); bar.add(doorLight);
+// lit shopfront: a warm sign band and a wall lamp, so the front never reads as a black slab
+const band = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.1, 9.2),
+  new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: .6, emissive: 0x3a2018, emissiveIntensity: 1.2 }));
+band.position.set(-12.34, 3.2, 0); bar.add(band);
+const frontLamp = new THREE.PointLight(0xffc08a, 30, 16, 2);
+frontLamp.position.set(-11.2, 4.2, 0); bar.add(frontLamp);
+for (const z of [-4.2, 4.2]) {
+  const sconce = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffd9a8 }));
+  sconce.position.set(-12.2, 3.9, z); bar.add(sconce);
+  const pl = new THREE.PointLight(0xffb070, 14, 10, 2); pl.position.set(-11.6, 3.8, z); bar.add(pl);
+}
+// keep the room's outside walls from showing as a black box from the street
+roomMat.emissive = new THREE.Color(0x2a080c); roomMat.emissiveIntensity = .55;
 
 const room = new THREE.Group(); room.position.set(-19.5, 0, 0); bar.add(room);
 const roomMat = new THREE.MeshStandardMaterial({ color: 0x3a1216, roughness: .92 });
@@ -405,8 +420,8 @@ function frame() {
   camera.lookAt(lookTarget);
 
   let hint = '';
-  if (nearTender()) hint = '□  TALK';
-  else if (nearDoor()) hint = '□  ENTER ONE BAR';
+  if (nearTender()) hint = 'USE  ·  TALK';
+  else if (nearDoor()) hint = 'USE  ·  ENTER ONE BAR';
   hintEl.textContent = hint; hintEl.classList.toggle('on', !!hint);
   document.getElementById('where').textContent = insideBar() ? 'ONE BAR · 01:17' : 'ALLENBY ST · 01:17';
   if (lineT > 0) { lineT -= dt; if (lineT <= 0) lineEl.classList.remove('on'); }
