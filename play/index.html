@@ -24,7 +24,7 @@
   <div id="unity-loading-bar"><div id="unity-progress-bar-empty"><div id="unity-progress-bar-full"></div></div></div>
   <div id="unity-warning"></div>
 </div>
-<script src="Build/EMET WebGL.loader.js"></script>
+<script src="EMET WebGL.loader.js"></script>
 <script>
   var canvas = document.querySelector("#unity-canvas");
   var container = document.querySelector("#unity-container");
@@ -43,9 +43,9 @@
   var progress = document.querySelector("#unity-progress-bar-full");
   function warn(msg) { var el = document.querySelector("#unity-warning"); el.textContent = msg; el.style.display = "block"; setTimeout(function () { el.style.display = "none"; }, 5000); }
   createUnityInstance(canvas, {
-    dataUrl: "Build/EMET WebGL.data.gz",
-    frameworkUrl: "Build/EMET WebGL.framework.js.gz",
-    codeUrl: "Build/EMET WebGL.wasm.gz",
+    dataUrl: "EMET WebGL.data",
+    frameworkUrl: "EMET WebGL.framework.js",
+    codeUrl: "EMET WebGL.wasm",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "DefaultCompany",
     productName: "EMET",
