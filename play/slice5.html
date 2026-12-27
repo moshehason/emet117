@@ -102,6 +102,36 @@ function facadeTex(lit = 0.22) {
   }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
+function shutterTex() {
+  const w = 128, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.fillStyle = '#6f747a'; x.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 8) {
+    const g = x.createLinearGradient(0, y, 0, y + 8);
+    g.addColorStop(0, '#9aa0a6'); g.addColorStop(.45, '#585d63'); g.addColorStop(1, '#7d8288');
+    x.fillStyle = g; x.fillRect(0, y, w, 8);
+  }
+  for (let i = 0; i < 400; i++) {
+    x.fillStyle = `rgba(0,0,0,${Math.random() * .12})`;
+    x.fillRect(Math.random() * w, Math.random() * h, 2, 1);
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+function stairTex() {
+  const w = 256, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#0a0708'); g.addColorStop(.55, '#150d10'); g.addColorStop(1, '#4a1a18');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 7; i++) {              // steps going down, catching the light
+    const y = 150 + i * 46;
+    x.fillStyle = `rgba(255,150,110,${.16 - i * .015})`;
+    x.fillRect(20, y, w - 40, 12);
+    x.fillStyle = 'rgba(0,0,0,.55)';
+    x.fillRect(20, y + 12, w - 40, 34);
+  }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+}
 function signTex(text, color, w = 512, h = 128, size = 76) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
@@ -185,28 +215,42 @@ for (let i = 0; i < 6; i++) {
 // ---------- One Bar front and interior
 const bar = new THREE.Group(); scene.add(bar);
 const frontMat = new THREE.MeshStandardMaterial({ map: wallTex[1], roughness: .78 });
-// the frontage runs the whole block, so nothing behind it can show from the street
-for (const seg of [[-5.1, 7.8], [5.1, 7.8]]) {
-  const w = new THREE.Mesh(new THREE.BoxGeometry(.5, 12, seg[1]), frontMat);
-  w.position.set(-13.2, 6, seg[0]); w.castShadow = w.receiveShadow = true; bar.add(w); addBox(w);
+// frontage: roller shutters at street level either side of the stair entrance,
+// with the building above, as in his walkthrough
+const shutMat = new THREE.MeshStandardMaterial({ map: shutterTex(), metalness: .55, roughness: .45 });
+const wallAboveMat = new THREE.MeshStandardMaterial({ map: wallTex[1], roughness: .8 });
+for (const seg of [[-5.3, 7.4], [5.3, 7.4]]) {
+  const shut = new THREE.Mesh(new THREE.BoxGeometry(.4, 3.3, seg[1]), shutMat);
+  shut.position.set(-13.2, 1.65, seg[0]); shut.castShadow = shut.receiveShadow = true; bar.add(shut); addBox(shut);
+  const above = new THREE.Mesh(new THREE.BoxGeometry(.5, 8.7, seg[1]), wallAboveMat);
+  above.position.set(-13.2, 7.65, seg[0]); above.castShadow = above.receiveShadow = true; bar.add(above); addBox(above);
 }
-const lintel = new THREE.Mesh(new THREE.BoxGeometry(.5, 9.4, 2.4), frontMat);
-lintel.position.set(-13.2, 7.3, 0); bar.add(lintel); addBox(lintel);
+const lintel = new THREE.Mesh(new THREE.BoxGeometry(.5, 8.7, 2.6), wallAboveMat);
+lintel.position.set(-13.2, 7.65, 0); bar.add(lintel); addBox(lintel);
+// the stairwell mouth: dark, with steps catching the light from below
+const stairPanel = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.3),
+  new THREE.MeshBasicMaterial({ map: stairTex() }));
+stairPanel.position.set(-13.55, 1.65, 0); stairPanel.rotation.y = Math.PI / 2; bar.add(stairPanel);
+const stairLight = new THREE.PointLight(0xff8a5a, 22, 9, 2); stairLight.position.set(-13.0, 1.4, 0); bar.add(stairLight);
+// orange strip over the entrance, as in the video
+const strip = new THREE.Mesh(new THREE.BoxGeometry(.14, .3, 2.9),
+  new THREE.MeshStandardMaterial({ color: 0xd86a1a, emissive: 0x9c3d08, emissiveIntensity: 1.4, roughness: .6 }));
+strip.position.set(-13.05, 3.45, 0); bar.add(strip);
 const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6),
   new THREE.MeshBasicMaterial({ map: signTex('ONE BAR', '#ff4fa3'), transparent: true }));
-sign.position.set(-12.9, 4.6, 0); sign.rotation.y = Math.PI / 2; bar.add(sign);
+sign.position.set(-12.9, 5.6, 0); sign.rotation.y = Math.PI / 2; bar.add(sign);
 const doorLight = new THREE.PointLight(0xff8a66, 26, 14, 2); doorLight.position.set(-11.4, 2.7, 0); bar.add(doorLight);
 // lit shopfront: a warm sign band and a wall lamp, so the front never reads as a black slab
 const band = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.1, 9.2),
   new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: .6, emissive: 0x3a2018, emissiveIntensity: 1.2 }));
-band.position.set(-12.94, 3.2, 0); bar.add(band);
+band.position.set(-12.94, 4.3, 0); bar.add(band);
 const frontLamp = new THREE.PointLight(0xffc08a, 30, 16, 2);
 frontLamp.position.set(-11.6, 4.2, 0); bar.add(frontLamp);
-for (const z of [-3.2, 3.2]) {
+for (const z of [-4.6, 4.6]) {
   const sconce = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 8),
     new THREE.MeshBasicMaterial({ color: 0xffd9a8 }));
-  sconce.position.set(-12.8, 3.9, z); bar.add(sconce);
-  const pl = new THREE.PointLight(0xffb070, 14, 10, 2); pl.position.set(-12.2, 3.8, z); bar.add(pl);
+  sconce.position.set(-12.8, 4.9, z); bar.add(sconce);
+  const pl = new THREE.PointLight(0xffb070, 14, 10, 2); pl.position.set(-12.2, 4.8, z); bar.add(pl);
 }
 
 const room = new THREE.Group(); room.position.set(-19.5, 0, 0); bar.add(room);
