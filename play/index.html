@@ -70,10 +70,11 @@
   function paint() {
     var elapsed = now() - startedAt;
     var floorP = Math.min(1, elapsed / MIN_MS);
-    var p = Math.min(1, Math.min(realP, floorP));   // the load decides how far it has got, the clock decides how fast it may be shown
+    var p = floorP;                                          // the fill is driven by the clock, so it always visibly fills
+    if (realP < 0.999 && p > 0.96) p = 0.96;                  // and it holds just short of full until the game is actually ready
     var clip = "inset(0 " + (100 - p * 100).toFixed(2) + "% 0 0)";
     lit.style.webkitClipPath = clip; lit.style.clipPath = clip;
-    if (ready && realP >= 0.999 && floorP >= 0.999) {
+    if (realP >= 0.999 && floorP >= 0.999) {
       bar.style.opacity = "0";
       setTimeout(function () { bar.style.display = "none"; }, 500);
       return;
