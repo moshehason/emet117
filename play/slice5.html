@@ -450,8 +450,12 @@ function loadCharacter(url, scale, aliases, onFail) {
     else loadEl.textContent = 'LOAD ERROR';
   });
 }
-loadCharacter('./casual_male.glb', 0.58, { Walk: 'Walking', Run: 'Running' }, () => {
-  loadCharacter('./RobotExpressive.glb', 0.45, {}, null);
+// "crowd spectator, navy suit and tie" from kayquer/low-poly-characters-rigged-animated,
+// CC0 1.0: real human proportions, textured face, 1.76 m tall, ten clips (names in Portuguese).
+loadCharacter('./suitman.glb', 1.0, { parado: 'Idle', andar: 'Walking', correr: 'Running', pular: 'Jump' }, () => {
+  loadCharacter('./casual_male.glb', 0.58, { Walk: 'Walking', Run: 'Running' }, () => {
+    loadCharacter('./RobotExpressive.glb', 0.45, {}, null);
+  });
 });
 
 function play(name, fade = 0.25) {
