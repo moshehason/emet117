@@ -70,10 +70,10 @@
   function paint() {
     var elapsed = now() - startedAt;
     var floorP = Math.min(1, elapsed / MIN_MS);
-    var p = Math.min(1, Math.max(realP, floorP));
+    var p = Math.min(1, Math.min(realP, floorP));   // the load decides how far it has got, the clock decides how fast it may be shown
     var clip = "inset(0 " + (100 - p * 100).toFixed(2) + "% 0 0)";
     lit.style.webkitClipPath = clip; lit.style.clipPath = clip;
-    if (ready && p >= 0.999) {
+    if (ready && realP >= 0.999 && floorP >= 0.999) {
       bar.style.opacity = "0";
       setTimeout(function () { bar.style.display = "none"; }, 500);
       return;
