@@ -64,10 +64,19 @@
   <div class="btn cro" data-a="jump"><b>✕</b>JUMP</div>
 </div>
 
-<script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
+<script type="importmap">{ "imports": {
+  "three": "./three.module.min.js",
+  "three-mesh-bvh": "./three-mesh-bvh.module.js",
+  "three/examples/jsm/loaders/GLTFLoader.js": "./r160_GLTFLoader.js",
+  "three/examples/jsm/loaders/DRACOLoader.js": "./DRACOLoader.js",
+  "three/examples/jsm/utils/BufferGeometryUtils.js": "./BufferGeometryUtils160.js",
+  "three/examples/jsm/controls/OrbitControls.js": "./OrbitControls.js"
+} }</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './GLTFLoader160.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { playerController } from './tpc.js';
 
 // ---------- textures drawn in the page: no external images
 function noiseTex(base, spec, dots, size = 256) {
@@ -396,11 +405,10 @@ const smile = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
 smile.position.set(-4.2, 2.6, 3.2); smile.rotation.y = Math.PI / 2; room.add(smile);
 
 // ---------- the character: CC0 robot from Quaternius, with its own animation set
-const player = new THREE.Group(); scene.add(player);
-player.position.set(-9, 0, 12);
+let player = null;   // the controller's capsule becomes the player once it is ready
 // a soft fill that travels with him, so the character reads at night without flattening the street
-const playerFill = new THREE.PointLight(0xbcd2ff, 3.2, 6.5, 2);
-playerFill.position.set(0.4, 2.3, 1.1); player.add(playerFill);
+const playerFill = new THREE.PointLight(0xffe4c4, 7.5, 7.5, 2);
+playerFill.position.set(-9, 2.3, 13); scene.add(playerFill);
 let mixer = null, actions = {}, current = null;
 const state = { move: new THREE.Vector2(), yaw: Math.PI, pitch: .16, run: false, jump: 0, view: 0, speed: 0 };
 const loadEl = document.getElementById('load');
@@ -452,10 +460,38 @@ function loadCharacter(url, scale, aliases, onFail) {
 }
 // "crowd spectator, navy suit and tie" from kayquer/low-poly-characters-rigged-animated,
 // CC0 1.0: real human proportions, textured face, 1.76 m tall, ten clips (names in Portuguese).
-loadCharacter('./suitman.glb', 1.0, { parado: 'Idle', andar: 'Walking', correr: 'Running', pular: 'Jump' }, () => {
-  loadCharacter('./casual_male.glb', 0.58, { Walk: 'Walking', Run: 'Running' }, () => {
-    loadCharacter('./RobotExpressive.glb', 0.45, {}, null);
+// MIT controller (hh-hang/three-player-controller): capsule physics against the street's own
+// geometry, animation blending, gravity and jumping, and a third-person camera that collides.
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableRotate = false; controls.enableZoom = false; controls.enablePan = false;
+let ctrl = null, lookDX = 0, lookDY = 0, jumpHeld = false;
+const fillDir = new THREE.Vector3();
+const qs = new URLSearchParams(location.search);
+const SIM = qs.get('sim') || '';
+const DBG = qs.get('dbg') === '1';
+
+loader.load('./suitman.glb', async gltf => {
+  ctrl = new playerController();
+  await ctrl.init({
+    scene, camera, controls,
+    playerModelConfig: {
+      model: gltf.scene, animations: gltf.animations, scale: 0.01,
+      idleAnim: 'parado', walkAnim: 'andar', runAnim: 'correr', jumpAnim: 'pular'
+    },
+    initPos: new THREE.Vector3(-9, 1.2, 12),
+    colliders: [{ motion: 'static', shape: { kind: 'mesh', source: scene } }],
+    isShowMobileControls: false,
+    bindKeyboardEvents: false,
+    bindLookEvents: false,
+    camLookAtHeightRatio: 0.62,
+    minCamDistance: 70, maxCamDistance: 430
   });
+  player = ctrl.getPlayerCapsule();
+  loadEl.classList.add('gone');
+  window.__ready = true;
+}, undefined, err => {
+  window.__loadErr = String(err && err.message || err);
+  loadEl.textContent = 'LOAD ERROR';
 });
 
 function play(name, fade = 0.25) {
@@ -514,8 +550,7 @@ function touchMove(e) {
     } else if (t.identifier === lookId) {
       const dx = t.clientX - lookLast.x, dy = t.clientY - lookLast.y;
       lookLast.set(t.clientX, t.clientY);
-      state.yaw -= dx * .005;
-      state.pitch = Math.max(-.3, Math.min(.8, state.pitch - dy * .004));
+      lookDX += dx; lookDY += dy;
     }
   }
 }
@@ -535,8 +570,7 @@ let mouseDown = false, lastMouse = new THREE.Vector2();
 addEventListener('mousedown', e => { if (e.target === lookEl) { mouseDown = true; lastMouse.set(e.clientX, e.clientY); } });
 addEventListener('mousemove', e => {
   if (!mouseDown) return;
-  state.yaw -= (e.clientX - lastMouse.x) * .005;
-  state.pitch = Math.max(-.3, Math.min(.8, state.pitch - (e.clientY - lastMouse.y) * .004));
+  lookDX += (e.clientX - lastMouse.x); lookDY += (e.clientY - lastMouse.y);
   lastMouse.set(e.clientX, e.clientY);
 });
 addEventListener('mouseup', () => mouseDown = false);
@@ -553,18 +587,19 @@ let lineT = 0;
 function say(text) { lineEl.textContent = text; lineEl.classList.add('on'); lineT = 3.4; }
 function press(act, el) {
   el.classList.add('down'); setTimeout(() => el.classList.remove('down'), 160);
-  if (act === 'jump' && state.jump <= 0 && Math.abs(player.position.y) < .01) { state.jump = 1; play('Jump', .1); }
-  if (act === 'view') state.view = (state.view + 1) % 2;
+  if (act === 'jump' && ctrl) { jumpHeld = true; setTimeout(() => jumpHeld = false, 140); }
+  if (act === 'view' && ctrl) ctrl.setInput({ toggleView: true });
   if (act === 'run') state.run = !state.run;
   if (act === 'use') useIt();
 }
 
-function insideBar() { return player.position.x < -13.6; }
-function nearTender() { return insideBar() && player.position.distanceTo(new THREE.Vector3(-15.6, player.position.y, 0)) < 3.8; }
-function nearDoor() { return !insideBar() && player.position.distanceTo(new THREE.Vector3(-12.2, player.position.y, 0)) < 3.4; }
+function insideBar() { return !!player && player.position.x < -13.6; }
+function nearTender() { return !!player && insideBar() && player.position.distanceTo(new THREE.Vector3(-15.6, player.position.y, 0)) < 3.8; }
+function nearDoor() { return !!player && !insideBar() && player.position.distanceTo(new THREE.Vector3(-12.2, player.position.y, 0)) < 3.4; }
 function useIt() {
-  if (nearDoor()) { player.position.set(-16.5, 0, 0); state.yaw = -Math.PI / 2; play('Walking', .1); return; }
-  if (nearTender()) { play('ThumbsUp', .1); say('…הֵיי. מַשֶּׁהוּ לִשְׁתּוֹת?'); }
+  if (!player) return;
+  if (nearDoor()) { player.position.set(-16.5, 1.2, 0); return; }
+  if (nearTender()) { say('…הֵיי. מַשֶּׁהוּ לִשְׁתּוֹת?'); }
 }
 
 // ---------- camera collision: pull the camera in if a wall is between it and him
@@ -582,56 +617,26 @@ function placeCamera(target, want) {
 
 // ---------- loop
 let t0 = performance.now();
-const lookTarget = new THREE.Vector3(), wantCam = new THREE.Vector3(), head = new THREE.Vector3();
 function frame() {
   const dt = Math.min(.05, (performance.now() - t0) / 1000); t0 = performance.now();
   const kx = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['a'] || keys['arrowleft'] ? 1 : 0);
   const kz = (keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0);
-  const mv = new THREE.Vector2(state.move.x + kx, state.move.y + kz);
-  if (mv.length() > 1) mv.normalize();
-  const speed = state.run ? 5.6 : 2.7;
-
-  const forward = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw));
-  const right = new THREE.Vector3(-forward.z, 0, forward.x);
-  const step = new THREE.Vector3()
-    .addScaledVector(forward, mv.y * speed * dt)
-    .addScaledVector(right, mv.x * speed * dt);
-  player.position.add(step);
-
-  if (!insideBar()) {
-    player.position.x = Math.max(-11.4, Math.min(11.4, player.position.x));
-    player.position.z = Math.max(-100, Math.min(100, player.position.z));
-  } else {
-    player.position.x = Math.max(-25.5, Math.min(-13.4, player.position.x));
-    player.position.z = Math.max(-6, Math.min(6, player.position.z));
+  if (ctrl) {
+    let mx = state.move.x + kx, my = state.move.y + kz;
+    if (SIM === 'walk') { mx = 0; my = 1; }
+    if (SIM === 'run') { mx = 0; my = 1; state.run = true; }
+    const len = Math.hypot(mx, my);
+    if (len > 1) { mx /= len; my /= len; }
+    ctrl.setInput({ moveX: mx, moveY: my, lookDeltaX: lookDX, lookDeltaY: lookDY, jump: jumpHeld, shift: state.run });
+    lookDX = 0; lookDY = 0;
+    ctrl.update();
+    fillDir.subVectors(camera.position, player.position).setY(0);
+    if (fillDir.lengthSq() < 1e-4) fillDir.set(0, 0, 1);
+    fillDir.normalize();
+    playerFill.position.set(player.position.x + fillDir.x * 1.4, player.position.y + 1.7, player.position.z + fillDir.z * 1.4);
+    window.__pos = [player.position.x, player.position.y, player.position.z].map(v => +v.toFixed(2));
+    if (DBG) document.getElementById('where').textContent = 'pos ' + window.__pos.join(',') + ' anim ' + (ctrl.getCurrentPlayerAnimationName ? ctrl.getCurrentPlayerAnimationName() : '?');
   }
-  if (state.jump > 0) {
-    state.jump -= dt * 2.2;
-    player.position.y = Math.max(0, Math.sin(Math.max(0, state.jump) * Math.PI) * .85);
-  } else player.position.y = 0;
-
-  const moving = mv.length() > .06;
-  if (moving) {
-    const want = Math.atan2(mv.x * right.x + mv.y * forward.x, mv.x * right.z + mv.y * forward.z);
-    player.rotation.y += Math.atan2(Math.sin(want - player.rotation.y), Math.cos(want - player.rotation.y)) * Math.min(1, dt * 12);
-  }
-  state.speed = moving ? speed : 0;
-  if (mixer) {
-    mixer.update(dt);
-    if (state.jump <= 0) play(moving ? (state.run ? 'Running' : 'Walking') : 'Idle', .22);
-  }
-
-  // third person camera, or over the shoulder
-  const dist = state.view ? 2.2 : 4.6, high = state.view ? 1.6 : 1.95;
-  head.set(player.position.x, player.position.y + 1.55, player.position.z);
-  wantCam.set(
-    player.position.x - Math.sin(state.yaw) * dist,
-    player.position.y + high + state.pitch * 3.0,
-    player.position.z - Math.cos(state.yaw) * dist);
-  const safe = placeCamera(head, wantCam);
-  camera.position.lerp(safe, Math.min(1, dt * 9));
-  lookTarget.lerp(new THREE.Vector3(player.position.x, player.position.y + 1.35, player.position.z), Math.min(1, dt * 10));
-  camera.lookAt(lookTarget);
 
   let hint = '';
   if (nearTender()) hint = 'USE  ·  TALK';
