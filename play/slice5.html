@@ -117,25 +117,69 @@ function shutterTex() {
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
+function stickerTex() {
+  const w = 128, h = 176, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.fillStyle = '#d8d4cc'; x.fillRect(0, 0, w, h);
+  const cols = ['#e0453a', '#2b6fd6', '#f2c53d', '#3aa657', '#8b3ad6', '#111'];
+  for (let i = 0; i < 26; i++) {
+    x.fillStyle = cols[i % cols.length];
+    x.beginPath();
+    x.ellipse(12 + Math.random() * (w - 24), 12 + Math.random() * (h - 24),
+      8 + Math.random() * 16, 6 + Math.random() * 12, Math.random() * 3, 0, Math.PI * 2);
+    x.fill();
+  }
+  x.fillStyle = 'rgba(0,0,0,.5)'; x.font = 'bold 22px sans-serif'; x.fillText('ONE', 14, h - 22);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+}
+function throatTex() {
+  const w = 128, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#0b0706'); g.addColorStop(.5, '#120a09'); g.addColorStop(1, '#7a3a24');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5; i++) {
+    x.fillStyle = `rgba(255,160,110,${.10 - i * .015})`;
+    x.fillRect(0, h - 30 - i * 26, w, 6);
+  }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+}
+function fridgeTex() {
+  const w = 128, h = 160, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#f2f7ff'); g.addColorStop(1, '#c8d6e8');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  for (let r = 0; r < 4; r++) {
+    const y = 16 + r * 36;
+    x.fillStyle = 'rgba(40,50,60,.5)'; x.fillRect(6, y + 26, w - 12, 4);
+    for (let i = 0; i < 7; i++) {
+      x.fillStyle = ['#3f6f3a', '#8a3a2a', '#2a4f8a', '#c9a13a'][(r + i) % 4];
+      x.fillRect(10 + i * 16, y + 4, 10, 22);
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+}
 function stairTex() {
   const w = 256, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, '#0a0708'); g.addColorStop(.55, '#150d10'); g.addColorStop(1, '#4a1a18');
   x.fillStyle = g; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 7; i++) {              // steps going down, catching the light
-    const y = 150 + i * 46;
-    x.fillStyle = `rgba(255,150,110,${.16 - i * .015})`;
-    x.fillRect(20, y, w - 40, 12);
-    x.fillStyle = 'rgba(0,0,0,.55)';
-    x.fillRect(20, y + 12, w - 40, 34);
+  for (let i = 0; i < 8; i++) {              // steps going down, each tread catching the light
+    const y = 120 + i * 44;
+    x.fillStyle = `rgba(255,150,110,${.30 - i * .028})`;
+    x.fillRect(16, y, w - 32, 10);
+    x.fillStyle = `rgba(10,4,4,${.62 + i * .04})`;
+    x.fillRect(16, y + 10, w - 32, 34);
   }
+  x.fillStyle = 'rgba(255,170,120,.28)'; x.fillRect(0, 0, w, 60);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
-function signTex(text, color, w = 512, h = 128, size = 76) {
+function signTex(text, color, w = 512, h = 128, size = 76, clear = false) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
-  x.fillStyle = '#0a0a0c'; x.fillRect(0, 0, w, h);
+  if (!clear) { x.fillStyle = '#0a0a0c'; x.fillRect(0, 0, w, h); }
   x.font = `bold ${size}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.shadowColor = color; x.shadowBlur = 26; x.fillStyle = color;
   x.fillText(text, w / 2, h / 2 + 4); x.fillText(text, w / 2, h / 2 + 4);
@@ -219,43 +263,67 @@ const frontMat = new THREE.MeshStandardMaterial({ map: wallTex[1], roughness: .7
 // with the building above, as in his walkthrough
 const shutMat = new THREE.MeshStandardMaterial({ map: shutterTex(), metalness: .55, roughness: .45 });
 const wallAboveMat = new THREE.MeshStandardMaterial({ map: wallTex[1], roughness: .8 });
-for (const seg of [[-5.3, 7.4], [5.3, 7.4]]) {
+const doorW = 2.4, doorH = 2.8, recDepth = 1.7;
+for (const seg of [[-5.0, 7.6], [5.0, 7.6]]) {
   const shut = new THREE.Mesh(new THREE.BoxGeometry(.4, 3.3, seg[1]), shutMat);
   shut.position.set(-13.2, 1.65, seg[0]); shut.castShadow = shut.receiveShadow = true; bar.add(shut); addBox(shut);
   const above = new THREE.Mesh(new THREE.BoxGeometry(.5, 8.7, seg[1]), wallAboveMat);
   above.position.set(-13.2, 7.65, seg[0]); above.castShadow = above.receiveShadow = true; bar.add(above); addBox(above);
 }
-const lintel = new THREE.Mesh(new THREE.BoxGeometry(.5, 8.7, 2.6), wallAboveMat);
+const lintel = new THREE.Mesh(new THREE.BoxGeometry(.5, 8.7, doorW), wallAboveMat);
 lintel.position.set(-13.2, 7.65, 0); bar.add(lintel); addBox(lintel);
-// the stairwell mouth: dark, with steps catching the light from below
-const stairPanel = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.3),
-  new THREE.MeshBasicMaterial({ map: stairTex() }));
-stairPanel.position.set(-13.55, 1.65, 0); stairPanel.rotation.y = Math.PI / 2; bar.add(stairPanel);
-const stairLight = new THREE.PointLight(0xff8a5a, 22, 9, 2); stairLight.position.set(-13.0, 1.4, 0); bar.add(stairLight);
+const header = new THREE.Mesh(new THREE.BoxGeometry(.5, .5, doorW), wallAboveMat);
+header.position.set(-13.2, 3.05, 0); bar.add(header); addBox(header);
+// the stairwell mouth: a recessed opening, dark walls, steps falling away from the street
+const recMat = new THREE.MeshStandardMaterial({ color: 0x2a1c1a, roughness: .95 });
+for (const s of [-1, 1]) {
+  const w = new THREE.Mesh(new THREE.BoxGeometry(recDepth, doorH, .14), recMat);
+  w.position.set(-13.2 - recDepth / 2, doorH / 2, s * (doorW / 2 + .07)); w.receiveShadow = true; bar.add(w); addBox(w);
+}
+const recTop = new THREE.Mesh(new THREE.BoxGeometry(recDepth, .14, doorW + .28), recMat);
+recTop.position.set(-13.2 - recDepth / 2, doorH - .07, 0); bar.add(recTop);
+const stepMat = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: .9 });
+for (let i = 0; i < 4; i++) {
+  const st = new THREE.Mesh(new THREE.BoxGeometry(.55, .22, doorW), stepMat);
+  st.position.set(-13.45 - i * .55, -.11 - i * .22, 0); st.receiveShadow = true; bar.add(st); addBox(st);
+}
+// side walls carried below the street, and the dark throat of the stairwell
+for (const sgn of [-1, 1]) {
+  const w = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, .14), recMat);
+  w.position.set(-13.2 - 1.0, -.65, sgn * (doorW / 2 + .07)); bar.add(w);
+}
+const throat = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH + 1.3),
+  new THREE.MeshBasicMaterial({ map: throatTex() }));
+throat.position.set(-15.45, (doorH - 1.3) / 2, 0); throat.rotation.y = Math.PI / 2; bar.add(throat);
+const stairLight = new THREE.PointLight(0xff8a5a, 10, 9, 2); stairLight.position.set(-14.4, .15, 0); bar.add(stairLight);
+// sticker sheet taped to the shutter beside the door, as in his video
+const stick = new THREE.Mesh(new THREE.PlaneGeometry(.8, 1.1),
+  new THREE.MeshBasicMaterial({ map: stickerTex() }));
+stick.position.set(-12.98, 1.9, 2.1); stick.rotation.y = Math.PI / 2; bar.add(stick);
 // orange strip over the entrance, as in the video
 const strip = new THREE.Mesh(new THREE.BoxGeometry(.14, .3, 2.9),
   new THREE.MeshStandardMaterial({ color: 0xd86a1a, emissive: 0x9c3d08, emissiveIntensity: 1.4, roughness: .6 }));
 strip.position.set(-13.05, 3.45, 0); bar.add(strip);
-const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6),
-  new THREE.MeshBasicMaterial({ map: signTex('ONE BAR', '#ff4fa3'), transparent: true }));
-sign.position.set(-12.9, 5.6, 0); sign.rotation.y = Math.PI / 2; bar.add(sign);
-const doorLight = new THREE.PointLight(0xff8a66, 26, 14, 2); doorLight.position.set(-11.4, 2.7, 0); bar.add(doorLight);
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 1.5),
+  new THREE.MeshBasicMaterial({ map: signTex('ONE BAR', '#ff4fa3'), transparent: true, color: 0xb4b4b4 }));
+sign.position.set(-12.9, 4.95, 0); sign.rotation.y = Math.PI / 2; bar.add(sign);
+const doorLight = new THREE.PointLight(0xff8a66, 12, 12, 2); doorLight.position.set(-11.4, 2.7, 0); bar.add(doorLight);
 // lit shopfront: a warm sign band and a wall lamp, so the front never reads as a black slab
-const band = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.1, 9.2),
-  new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: .6, emissive: 0x3a2018, emissiveIntensity: 1.2 }));
-band.position.set(-12.94, 4.3, 0); bar.add(band);
-const frontLamp = new THREE.PointLight(0xffc08a, 30, 16, 2);
+const band = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.9, 6.8),
+  new THREE.MeshStandardMaterial({ color: 0x14100f, roughness: .85 }));
+band.position.set(-13.02, 4.9, 0); bar.add(band);
+const frontLamp = new THREE.PointLight(0xffc08a, 14, 14, 2);
 frontLamp.position.set(-11.6, 4.2, 0); bar.add(frontLamp);
 for (const z of [-4.6, 4.6]) {
-  const sconce = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffd9a8 }));
+  const sconce = new THREE.Mesh(new THREE.SphereGeometry(.1, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffcaa0 }));
   sconce.position.set(-12.8, 4.9, z); bar.add(sconce);
-  const pl = new THREE.PointLight(0xffb070, 14, 10, 2); pl.position.set(-12.2, 4.8, z); bar.add(pl);
+  const pl = new THREE.PointLight(0xffb070, 7, 9, 2); pl.position.set(-12.2, 4.8, z); bar.add(pl);
 }
 
 const room = new THREE.Group(); room.position.set(-19.5, 0, 0); bar.add(room);
-const roomMat = new THREE.MeshStandardMaterial({ color: 0x3a1216, roughness: .92 });
-roomMat.emissive = new THREE.Color(0x2a080c); roomMat.emissiveIntensity = .55;
+const roomMat = new THREE.MeshStandardMaterial({ color: 0x2b1113, roughness: .95 });
+roomMat.emissive = new THREE.Color(0x1a0507); roomMat.emissiveIntensity = .35;
 
 const rf = new THREE.Mesh(new THREE.BoxGeometry(9, .2, 9),
   new THREE.MeshStandardMaterial({ color: 0x1a1010, roughness: 1 }));
@@ -269,9 +337,27 @@ const innerLintel = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.8, 2.4), roomMat)
 innerLintel.position.set(4.5, 3.3, 0); room.add(innerLintel);
 const redLight = new THREE.PointLight(0xff3a44, 34, 18, 2); redLight.position.set(0, 3.2, 0); room.add(redLight);
 const warm = new THREE.PointLight(0xffb27a, 12, 12, 2); warm.position.set(3.4, 2.4, 0); room.add(warm);
-const counter = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 7),
-  new THREE.MeshStandardMaterial({ color: 0x4a2716, roughness: .55 }));
-counter.position.set(-3.2, .55, 0); counter.castShadow = true; room.add(counter); addBox(counter);
+const counter = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.02, 7),
+  new THREE.MeshStandardMaterial({ color: 0x2e1a12, roughness: .7 }));
+counter.position.set(-3.2, .51, 0); counter.castShadow = true; room.add(counter); addBox(counter);
+const barTop = new THREE.Mesh(new THREE.BoxGeometry(1.35, .09, 7.2),
+  new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: .35, metalness: .15 }));
+barTop.position.set(-3.2, 1.06, 0); barTop.castShadow = true; barTop.receiveShadow = true; room.add(barTop);
+for (const z of [-2.4, -0.8, .8, 2.4]) {   // bottles catching the light on the counter
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .3, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2b5c3a, roughness: .25, metalness: .1, transparent: true, opacity: .9 }));
+  b.position.set(-3.35, 1.26, z); room.add(b);
+}
+const fridge = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.0, 1.6),
+  new THREE.MeshStandardMaterial({ color: 0x1b1b20, roughness: .5, metalness: .3 }));
+fridge.position.set(-4.0, 1.0, 1.7); room.add(fridge); addBox(fridge);
+const fridgeGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.8),
+  new THREE.MeshBasicMaterial({ map: fridgeTex() }));
+fridgeGlow.position.set(-3.48, 1.05, 1.7); fridgeGlow.rotation.y = Math.PI / 2; room.add(fridgeGlow);
+const fLight = new THREE.PointLight(0xcfe0ff, 6, 6, 2); fLight.position.set(-3.2, 1.2, 1.7); room.add(fLight);
+const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, 1.8),
+  new THREE.MeshBasicMaterial({ color: 0xff2a3a }));
+neonStrip.position.set(-3.4, 2.25, 1.7); room.add(neonStrip);
 const ball = new THREE.Mesh(new THREE.SphereGeometry(.42, 24, 16),
   new THREE.MeshStandardMaterial({ color: 0xe6ecff, metalness: 1, roughness: .1 }));
 ball.position.set(0, 3.4, 0); room.add(ball);
@@ -281,8 +367,32 @@ for (let s = 0; s < 4; s++) for (let k = 0; k < 11; k++) {
   const b = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: col }));
   b.position.set(-4.2 + t * 8.4, 3.5 - Math.sin(t * Math.PI) * .35, -3.2 + s * 2.1); room.add(b);
 }
+// tables and stools so the floor reads as a bar, and the stray laser dots from his video
+const tableTop = new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: .6 });
+const stoolMat = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: .7 });
+for (const [tx, tz] of [[1.6, -2.6], [1.4, .4], [1.8, 3.0]]) {
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, .75, 8), stoolMat);
+  leg.position.set(tx, .37, tz); room.add(leg);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .07, 20), tableTop);
+  top.position.set(tx, .76, tz); top.castShadow = true; top.receiveShadow = true; room.add(top); addBox(top);
+  for (const dz of [-.75, .75]) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(.22, .24, .55, 14), stoolMat);
+    st.position.set(tx, .27, tz + dz); st.castShadow = true; room.add(st);
+  }
+}
+for (let i = 0; i < 14; i++) {
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 5),
+    new THREE.MeshBasicMaterial({ color: i % 3 ? 0x6dff7a : 0xff5a8a }));
+  const side = i % 4;
+  if (side === 0) dot.position.set(-4.3, .6 + (i % 5) * .7, -3 + (i % 7));
+  else if (side === 1) dot.position.set(4.3, .8 + (i % 5) * .6, -3 + (i % 6));
+  else if (side === 2) dot.position.set(-3 + (i % 6), 1.2 + (i % 3), 4.3);
+  else dot.position.set(-3 + (i % 5), 3.9 - (i % 3) * .3, -4.3);
+  room.add(dot);
+}
+
 const smile = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
-  new THREE.MeshBasicMaterial({ map: signTex('☺', '#7dff8a', 128, 128, 84), transparent: true }));
+  new THREE.MeshBasicMaterial({ map: signTex('☺', '#7dff8a', 128, 128, 84, true), transparent: true }));
 smile.position.set(-4.2, 2.6, 3.2); smile.rotation.y = Math.PI / 2; room.add(smile);
 
 // ---------- the character: CC0 robot from Quaternius, with its own animation set
@@ -320,6 +430,26 @@ function play(name, fade = 0.25) {
   next.setEffectiveWeight(1);
   if (fade > 0 && current) { next.reset().fadeIn(fade); } else { next.reset(); }
   current = next;
+}
+
+// one-off cube capture, so metal, glass and the mirror ball have something to reflect
+{
+  const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const cc = new THREE.CubeCamera(0.4, 120, rt);
+  cc.position.set(-10, 2.6, 4); scene.add(cc);
+  cc.update(renderer, scene);
+  scene.environment = rt.texture;
+  scene.remove(cc);
+}
+
+// capture helpers: ?cam=x,y,z&look=x,y,z&hideplayer=1 (no effect without params)
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('cam') && q.get('look')) {
+    const c = q.get('cam').split(',').map(Number), l = q.get('look').split(',').map(Number);
+    window.__dbg = { c: new THREE.Vector3(c[0], c[1], c[2]), l: new THREE.Vector3(l[0], l[1], l[2]) };
+  }
+  if (q.get('hideplayer')) player.visible = false;
 }
 
 // ---------- input
@@ -475,6 +605,7 @@ function frame() {
   document.getElementById('where').textContent = insideBar() ? 'ONE BAR · 01:17' : 'ALLENBY ST · 01:17';
   if (lineT > 0) { lineT -= dt; if (lineT <= 0) lineEl.classList.remove('on'); }
 
+  if (window.__dbg) { camera.position.copy(window.__dbg.c); camera.lookAt(window.__dbg.l); }
   ball.rotation.y += dt * .6;
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
