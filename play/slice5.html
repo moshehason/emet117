@@ -185,27 +185,28 @@ for (let i = 0; i < 6; i++) {
 // ---------- One Bar front and interior
 const bar = new THREE.Group(); scene.add(bar);
 const frontMat = new THREE.MeshStandardMaterial({ map: wallTex[1], roughness: .78 });
-for (const seg of [[-4.7, 4.6], [4.7, 4.6]]) {
-  const w = new THREE.Mesh(new THREE.BoxGeometry(.5, 8, seg[1]), frontMat);
-  w.position.set(-12.6, 4, seg[0]); w.castShadow = w.receiveShadow = true; bar.add(w); addBox(w);
+// the frontage runs the whole block, so nothing behind it can show from the street
+for (const seg of [[-5.1, 7.8], [5.1, 7.8]]) {
+  const w = new THREE.Mesh(new THREE.BoxGeometry(.5, 12, seg[1]), frontMat);
+  w.position.set(-13.2, 6, seg[0]); w.castShadow = w.receiveShadow = true; bar.add(w); addBox(w);
 }
-const lintel = new THREE.Mesh(new THREE.BoxGeometry(.5, 3.4, 2.4), frontMat);
-lintel.position.set(-12.6, 6.3, 0); bar.add(lintel); addBox(lintel);
+const lintel = new THREE.Mesh(new THREE.BoxGeometry(.5, 9.4, 2.4), frontMat);
+lintel.position.set(-13.2, 7.3, 0); bar.add(lintel); addBox(lintel);
 const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6),
   new THREE.MeshBasicMaterial({ map: signTex('ONE BAR', '#ff4fa3'), transparent: true }));
-sign.position.set(-12.3, 4.6, 0); sign.rotation.y = Math.PI / 2; bar.add(sign);
+sign.position.set(-12.9, 4.6, 0); sign.rotation.y = Math.PI / 2; bar.add(sign);
 const doorLight = new THREE.PointLight(0xff8a66, 26, 14, 2); doorLight.position.set(-11.4, 2.7, 0); bar.add(doorLight);
 // lit shopfront: a warm sign band and a wall lamp, so the front never reads as a black slab
 const band = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.1, 9.2),
   new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: .6, emissive: 0x3a2018, emissiveIntensity: 1.2 }));
-band.position.set(-12.34, 3.2, 0); bar.add(band);
+band.position.set(-12.94, 3.2, 0); bar.add(band);
 const frontLamp = new THREE.PointLight(0xffc08a, 30, 16, 2);
-frontLamp.position.set(-11.2, 4.2, 0); bar.add(frontLamp);
-for (const z of [-4.2, 4.2]) {
+frontLamp.position.set(-11.6, 4.2, 0); bar.add(frontLamp);
+for (const z of [-3.2, 3.2]) {
   const sconce = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 8),
     new THREE.MeshBasicMaterial({ color: 0xffd9a8 }));
-  sconce.position.set(-12.2, 3.9, z); bar.add(sconce);
-  const pl = new THREE.PointLight(0xffb070, 14, 10, 2); pl.position.set(-11.6, 3.8, z); bar.add(pl);
+  sconce.position.set(-12.8, 3.9, z); bar.add(sconce);
+  const pl = new THREE.PointLight(0xffb070, 14, 10, 2); pl.position.set(-12.2, 3.8, z); bar.add(pl);
 }
 
 const room = new THREE.Group(); room.position.set(-19.5, 0, 0); bar.add(room);
@@ -349,9 +350,9 @@ function press(act, el) {
   if (act === 'use') useIt();
 }
 
-function insideBar() { return player.position.x < -13.2; }
+function insideBar() { return player.position.x < -13.6; }
 function nearTender() { return insideBar() && player.position.distanceTo(new THREE.Vector3(-15.6, player.position.y, 0)) < 3.8; }
-function nearDoor() { return !insideBar() && player.position.distanceTo(new THREE.Vector3(-11.6, player.position.y, 0)) < 3.4; }
+function nearDoor() { return !insideBar() && player.position.distanceTo(new THREE.Vector3(-12.2, player.position.y, 0)) < 3.4; }
 function useIt() {
   if (nearDoor()) { player.position.set(-16.5, 0, 0); state.yaw = -Math.PI / 2; play('Walking', .1); return; }
   if (nearTender()) { play('ThumbsUp', .1); say('…הֵיי. מַשֶּׁהוּ לִשְׁתּוֹת?'); }
