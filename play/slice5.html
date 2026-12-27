@@ -209,6 +209,7 @@ for (const z of [-4.2, 4.2]) {
 const room = new THREE.Group(); room.position.set(-19.5, 0, 0); bar.add(room);
 const roomMat = new THREE.MeshStandardMaterial({ color: 0x3a1216, roughness: .92 });
 roomMat.emissive = new THREE.Color(0x2a080c); roomMat.emissiveIntensity = .55;
+roomMat.side = THREE.BackSide; // walls only exist from inside, so the street sees into the bar
 const rf = new THREE.Mesh(new THREE.BoxGeometry(13, .2, 13),
   new THREE.MeshStandardMaterial({ color: 0x1a1010, roughness: 1 }));
 rf.position.y = -.1; rf.receiveShadow = true; room.add(rf);
