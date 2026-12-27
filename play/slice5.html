@@ -134,6 +134,8 @@ key.shadow.camera.top = 34; key.shadow.camera.bottom = -34;
 key.shadow.bias = -0.0006;
 scene.add(key);
 const fill = new THREE.DirectionalLight(0x88aaff, 0.5); fill.position.set(18, 12, 14); scene.add(fill);
+// warm bounce from the street side, so facades facing the camera never go flat black
+const bounce = new THREE.DirectionalLight(0xffa874, 0.85); bounce.position.set(4, 5, 16); scene.add(bounce);
 
 const colliders = [];
 function addBox(mesh) { colliders.push(mesh); return mesh; }
