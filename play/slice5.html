@@ -230,8 +230,12 @@ const loadEl = document.getElementById('load');
 
 new GLTFLoader().load('./RobotExpressive.glb', gltf => {
   const model = gltf.scene;
-  model.scale.setScalar(1.05);
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // scale to a 1.8 m person, whatever the model's own units are
+  const bb = new THREE.Box3().setFromObject(model);
+  const h = Math.max(.001, bb.max.y - bb.min.y);
+  model.scale.setScalar(1.8 / h);
+  model.position.y = -new THREE.Box3().setFromObject(model).min.y;
   player.add(model);
   mixer = new THREE.AnimationMixer(model);
   for (const clip of gltf.animations) {
