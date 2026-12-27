@@ -402,25 +402,34 @@ let mixer = null, actions = {}, current = null;
 const state = { move: new THREE.Vector2(), yaw: Math.PI, pitch: .16, run: false, jump: 0, view: 0, speed: 0 };
 const loadEl = document.getElementById('load');
 
-new GLTFLoader().load('./RobotExpressive.glb', gltf => {
-  const model = gltf.scene;
-  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  // this model is authored at about 4 m tall, so bring it to roughly human height
-  model.scale.setScalar(0.45);
-  model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
-  player.add(model);
-  mixer = new THREE.AnimationMixer(model);
-  for (const clip of gltf.animations) {
-    const a = mixer.clipAction(clip);
-    a.enabled = true; a.setEffectiveWeight(0); a.play();
-    actions[clip.name] = a;
-  }
-  play('Idle', 0);
-  loadEl.classList.add('gone');
-  window.__ready = true;
-}, undefined, err => {
-  loadEl.textContent = 'LOAD ERROR';
-  window.__loadErr = String(err && err.message || err);
+// Quaternius "casual male", CC0, with Idle / Walk / Run / Jump clips baked in.
+// The robot stays as the fallback if the character cannot be fetched.
+const loader = new GLTFLoader();
+function loadCharacter(url, scale, aliases, onFail) {
+  loader.load(url, gltf => {
+    const model = gltf.scene;
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    model.scale.setScalar(scale);
+    model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    player.add(model);
+    mixer = new THREE.AnimationMixer(model);
+    for (const clip of gltf.animations) {
+      const a = mixer.clipAction(clip);
+      a.enabled = true; a.setEffectiveWeight(0); a.play();
+      actions[clip.name] = a;
+    }
+    for (const [from, to] of Object.entries(aliases)) if (actions[from]) actions[to] = actions[from];
+    play('Idle', 0);
+    loadEl.classList.add('gone');
+    window.__ready = true;
+  }, undefined, err => {
+    window.__loadErr = String(err && err.message || err);
+    if (onFail) onFail();
+    else loadEl.textContent = 'LOAD ERROR';
+  });
+}
+loadCharacter('./casual_male.glb', 0.58, { Walk: 'Walking', Run: 'Running' }, () => {
+  loadCharacter('./RobotExpressive.glb', 0.45, {}, null);
 });
 
 function play(name, fade = 0.25) {
