@@ -366,7 +366,7 @@ const leaf = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.15, 1.06),
 leaf.position.set(0, 1.08, .53); leaf.castShadow = true; hinge.add(leaf);
 const handle = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .22), steelMat);
 handle.position.set(.06, 1.02, .95); hinge.add(handle);
-hinge.rotation.y = -1.15;
+hinge.rotation.y = -1.52;
 // handrail down one side, and a bulb over the mouth
 const rail = new THREE.Mesh(new THREE.BoxGeometry(1.9, .05, .05), steelMat);
 rail.position.set(-14.25, .92, doorW / 2 - .12); rail.rotation.z = .12; bar.add(rail);
@@ -381,6 +381,17 @@ const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 }); bulbMat.toneMa
 const mouthBulb = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), bulbMat);
 mouthBulb.position.set(-13.85, 2.32, 0); bar.add(mouthBulb);
 const stairLight = new THREE.PointLight(0xff9a62, 15, 10, 2); stairLight.position.set(-14.1, 1.7, 0); bar.add(stairLight);
+// light spilling out of the mouth onto the pavement
+{
+  const w = 128, c2 = document.createElement('canvas'); c2.width = c2.height = w;
+  const g2 = c2.getContext('2d'); const rg = g2.createRadialGradient(w / 2, w / 2, 4, w / 2, w / 2, w / 2);
+  rg.addColorStop(0, 'rgba(255,170,110,.85)'); rg.addColorStop(.5, 'rgba(255,140,80,.28)'); rg.addColorStop(1, 'rgba(255,120,60,0)');
+  g2.fillStyle = rg; g2.fillRect(0, 0, w, w);
+  const poolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  poolMat.toneMapped = false;
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.4), poolMat);
+  pool.rotation.x = -Math.PI / 2; pool.position.set(FX + 1.0, .03, 0); bar.add(pool);
+}
 
 // the orange strip over the entrance, as in the video
 const strip = new THREE.Mesh(new THREE.BoxGeometry(.12, .26, 2.9),
