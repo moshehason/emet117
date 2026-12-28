@@ -289,6 +289,13 @@ for (const s of [-1, 1]) {
   const w = new THREE.Mesh(new THREE.BoxGeometry(recDepth, doorH, .14), recMat);
   w.position.set(-13.2 - recDepth / 2, doorH / 2, s * (doorW / 2 + .07)); w.receiveShadow = true; bar.add(w); addBox(w);
 }
+// invisible collider walls at the ends of the frontage, so he cannot slip round
+// the corner into the bar footprint instead of using the stair mouth
+for (const zs of [-8.8, 8.8]) {
+  const side = new THREE.Mesh(new THREE.BoxGeometry(10.6, 3.6, .4));
+  side.position.set(-18.5, 1.8, zs);
+  colliders.push(side);
+}
 const recTop = new THREE.Mesh(new THREE.BoxGeometry(recDepth, .14, doorW + .28), recMat);
 recTop.position.set(-13.2 - recDepth / 2, doorH - .07, 0); bar.add(recTop);
 const stepMat = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: .9 });
