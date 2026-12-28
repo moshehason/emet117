@@ -102,14 +102,31 @@ function facadeTex(lit = 0.22) {
     x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 5, 1 + Math.random() * 5);
   }
   const cols = 4, rows = 8, ww = w / cols * .56, wh = h / rows * .5;
+  const litKeys = new Set(), warmKeys = new Set();
   for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
     const px = k * w / cols + (w / cols - ww) / 2, py = r * h / rows + (h / rows - wh) / 2;
     const on = Math.random() < lit;
-    x.fillStyle = on ? (Math.random() < .5 ? '#ffd79a' : '#bfe2ff') : (Math.random() < .3 ? '#232b36' : '#1a2029');
+    const warm = Math.random() < .5;
+    if (on) { litKeys.add(r * cols + k); if (warm) warmKeys.add(r * cols + k); }
+    x.fillStyle = on ? (warm ? '#ffd79a' : '#bfe2ff') : (Math.random() < .3 ? '#232b36' : '#1a2029');
     x.fillRect(px, py, ww, wh);
     x.strokeStyle = 'rgba(24,20,18,.9)'; x.lineWidth = 3; x.strokeRect(px, py, ww, wh);
   }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+  // a matching emissive mask so the lit windows actually glow at night
+  const g = document.createElement('canvas'); g.width = w; g.height = h;
+  const gx = g.getContext('2d');
+  gx.fillStyle = '#000'; gx.fillRect(0, 0, w, h);
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    const px = k * w / cols + (w / cols - ww) / 2, py = r * h / rows + (h / rows - wh) / 2;
+    const key = r * cols + k;
+    if (!litKeys.has(key)) continue;
+    const warm = warmKeys.has(key);
+    gx.fillStyle = warm ? '#ffcf8e' : '#a9d4ff';
+    gx.fillRect(px, py, ww, wh);
+  }
+  const gt = new THREE.CanvasTexture(g); gt.anisotropy = 8;
+  return { map: t, glow: gt };
 }
 function shutterTex() {
   const w = 128, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -246,7 +263,8 @@ for (const sx of [-1, 1]) {
 const wallTex = [facadeTex(.2), facadeTex(.3), facadeTex(.14), facadeTex(.34)];
 function block(x, z, w, d, h, tex) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: .8, metalness: .04 }));
+    new THREE.MeshStandardMaterial({ map: tex.map, emissiveMap: tex.glow, emissive: 0xffffff,
+      emissiveIntensity: 1.15, roughness: .8, metalness: .04 }));
   m.position.set(x, h / 2, z); m.castShadow = m.receiveShadow = true; scene.add(m); addBox(m);
   return m;
 }
@@ -267,11 +285,11 @@ for (let i = 0; i < 6; i++) {
 
 // ---------- One Bar front and interior
 const bar = new THREE.Group(); scene.add(bar);
-const frontMat = new THREE.MeshStandardMaterial({ map: wallTex[1], roughness: .78 });
+const frontMat = new THREE.MeshStandardMaterial({ map: wallTex[1].map, emissiveMap: wallTex[1].glow, emissive: 0xffffff, emissiveIntensity: 1.15, roughness: .78 });
 // frontage: roller shutters at street level either side of the stair entrance,
 // with the building above, as in his walkthrough
 const shutMat = new THREE.MeshStandardMaterial({ map: shutterTex(), metalness: .55, roughness: .45 });
-const wallAboveMat = new THREE.MeshStandardMaterial({ map: wallTex[1], roughness: .8 });
+const wallAboveMat = new THREE.MeshStandardMaterial({ map: wallTex[1].map, emissiveMap: wallTex[1].glow, emissive: 0xffffff, emissiveIntensity: 1.15, roughness: .8 });
 const doorW = 2.4, doorH = 2.8, recDepth = 1.7;
 for (const seg of [[-5.0, 7.6], [5.0, 7.6]]) {
   const shut = new THREE.Mesh(new THREE.BoxGeometry(.4, 3.3, seg[1]), shutMat);
