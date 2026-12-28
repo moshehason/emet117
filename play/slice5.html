@@ -271,16 +271,113 @@ function block(x, z, w, d, h, tex) {
 for (let i = 0; i < 9; i++) {
   const z = -84 + i * 20;
   block(-24 - Math.random() * 3, z, 16, 18, 13 + Math.random() * 9, wallTex[i % 4]);
-  block(24 + Math.random() * 3, z, 16, 18, 11 + Math.random() * 10, wallTex[(i + 2) % 4]);
+  block(24, z, 16, 18, 11 + ((i * 5) % 9), wallTex[(i + 2) % 4]);   // fixed face at x = 16
 }
 for (let i = 0; i < 6; i++) {
   const z = -70 + i * 26, x = i % 2 ? 14.2 : -14.2;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, 6.4, 8),
     new THREE.MeshStandardMaterial({ color: 0x22242a, roughness: .5, metalness: .6 }));
   pole.position.set(x, 3.2, z); pole.castShadow = true; scene.add(pole);
-  const lamp = new THREE.PointLight(0xffb670, 40, 30, 2); lamp.position.set(x, 6.2, z); scene.add(lamp);
+  const lamp = new THREE.PointLight(0xffb670, 40, 30, 2); lamp.position.set(x, 6.2, z);
+  if (Math.abs(z) < 40) scene.add(lamp);          // only the lamps near the bar cost shader work
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffd7a0 })); bulb.position.copy(lamp.position); scene.add(bulb);
+    new THREE.MeshBasicMaterial({ color: 0xffd7a0 })); bulb.position.set(x, 6.2, z); scene.add(bulb);
+}
+
+// ---------- the far side of Allenby: a run of shopfronts, so the street reads as a street
+{
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x4a413a, roughness: .93 });
+  const farShut = new THREE.MeshStandardMaterial({ map: (() => { const t = shutterTex(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1.4); return t; })(), color: 0xd0ccc4, metalness: .45, roughness: .55 });
+  const mass = new THREE.Mesh(new THREE.BoxGeometry(.5, 3.9, 128), bandMat);
+  mass.position.set(16.12, 1.95, 0); mass.receiveShadow = true; scene.add(mass); addBox(mass);
+  const plinth2 = new THREE.Mesh(new THREE.BoxGeometry(.62, .55, 128),
+    new THREE.MeshStandardMaterial({ color: 0x5b5249, roughness: .9 }));
+  plinth2.position.set(16.06, .27, 0); plinth2.receiveShadow = true; scene.add(plinth2);
+  const ledge2 = new THREE.Mesh(new THREE.BoxGeometry(.7, .26, 128),
+    new THREE.MeshStandardMaterial({ color: 0x241f1c, roughness: .88 }));
+  ledge2.position.set(16.0, 3.95, 0); ledge2.castShadow = true; scene.add(ledge2);
+
+  // a warm interior behind each window: shelves and a counter, never people
+  function shopWinTex(base) {
+    const w = 256, h = 160, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, base); g.addColorStop(1, '#20120c');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let r = 0; r < 3; r++) {
+      x.fillStyle = 'rgba(40,20,12,.55)'; x.fillRect(12, 34 + r * 34, w - 24, 5);
+      for (let i = 0; i < 9; i++) {
+        x.fillStyle = `rgba(${200 + (i % 3) * 15},${150 + (i % 4) * 20},${90 + (i % 5) * 20},.85)`;
+        x.fillRect(16 + i * 25, 14 + r * 34, 14, 18);
+      }
+    }
+    x.fillStyle = 'rgba(255,236,200,.20)'; x.fillRect(0, 0, w, 12);
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+  }
+  const shops = [
+    { z: -15.0, w: 7.0, lit: 0xffd0a0, awn: 0x7a1f22, neon: 0xff5a7a },
+    { z: -6.0, w: 6.0, shut: 1, word: '' },
+    { z: 2.5, w: 6.5, lit: 0xffc98a, awn: 0x1f4a3a, neon: 0x6affc0 },
+    { z: 11.0, w: 6.5, lit: 0xcfe0ff, awn: 0x243a63, neon: 0x8ab4ff },
+    { z: 20.0, w: 6.0, shut: 1, word: '' }
+  ];
+  for (const s of shops) {
+    const hw = s.w / 2;
+    if (s.shut) {
+      const cur = new THREE.Mesh(new THREE.BoxGeometry(.07, 2.7, s.w - .8), farShut);
+      cur.position.set(15.83, 1.42, s.z); cur.castShadow = cur.receiveShadow = true; scene.add(cur); addBox(cur);
+      const rb = new THREE.Mesh(new THREE.BoxGeometry(.24, .26, s.w - .7), farShut);
+      rb.position.set(15.9, 2.9, s.z); scene.add(rb);
+    } else {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(s.w - .9, 2.15),
+        new THREE.MeshBasicMaterial({ map: shopWinTex('#5a3a20') }));
+      win.position.set(15.84, 1.5, s.z); win.rotation.y = -Math.PI / 2; scene.add(win);
+      const awn = new THREE.Mesh(new THREE.BoxGeometry(1.15, .07, s.w - .5),
+        new THREE.MeshStandardMaterial({ color: s.awn, roughness: .85 }));
+      awn.position.set(15.35, 2.62, s.z); awn.rotation.z = .16; awn.castShadow = true; scene.add(awn);
+      const glowMat = new THREE.MeshBasicMaterial({ color: s.lit }); glowMat.toneMapped = false;
+      const strip2 = new THREE.Mesh(new THREE.BoxGeometry(.06, .07, s.w - .6), glowMat);
+      strip2.position.set(15.76, 2.9, s.z); scene.add(strip2);
+      // a lit neon bar over the window rather than lettering, which would read mirrored on a -x plane
+      const neonMat = new THREE.MeshBasicMaterial({ color: s.neon || 0xff7ab0 }); neonMat.toneMapped = false;
+      const nb = new THREE.Mesh(new THREE.BoxGeometry(.05, .1, s.w * .5), neonMat);
+      nb.position.set(15.72, 3.36, s.z); scene.add(nb);
+      const nv = new THREE.Mesh(new THREE.BoxGeometry(.05, .5, .1), neonMat);
+      nv.position.set(15.72, 3.1, s.z - s.w * .24); scene.add(nv);
+      const pl = new THREE.PointLight(s.lit, 9, 15, 2);
+      pl.position.set(14.4, 2.5, s.z); scene.add(pl);
+    }
+  }
+
+  // pavement and kerb in front of the bar, painted road, and street furniture
+  const paver2 = noiseTex('#4a3c34', .05, 7000); paver2.repeat.set(2, 60);
+  const walk2 = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 96),
+    new THREE.MeshStandardMaterial({ map: paver2, roughness: .9 }));
+  walk2.rotation.x = -Math.PI / 2; walk2.position.set(-11.72, .016, 0); walk2.receiveShadow = true; scene.add(walk2);
+  const kerb2 = new THREE.Mesh(new THREE.BoxGeometry(.14, .05, 96),
+    new THREE.MeshStandardMaterial({ color: 0x6d6a66, roughness: .8 }));
+  kerb2.position.set(-10.42, .025, 0); kerb2.receiveShadow = true; scene.add(kerb2);
+  const paint = new THREE.MeshStandardMaterial({ color: 0xcfc7b4, roughness: .75 });
+  for (let z = -42; z < 42; z += 6) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(.12, .008, 2.4), paint);
+    d.position.set(0, .012, z); scene.add(d);
+  }
+  const bollMat = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: .5, metalness: .45 });
+  for (const bz of [-7.4, -3.6, 3.6, 7.4]) {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, .92, 10), bollMat);
+    b.position.set(-10.72, .46, bz); b.castShadow = true; scene.add(b); addBox(b);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(.095, .095, .06, 10),
+      new THREE.MeshBasicMaterial({ color: 0xd8d2c0 }));
+    ring.position.set(-10.72, .74, bz); scene.add(ring);
+  }
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.6, 8), bollMat);
+  post.position.set(-10.8, 1.3, 9.2); post.castShadow = true; scene.add(post); addBox(post);
+  const plate2 = new THREE.Mesh(new THREE.BoxGeometry(.06, .5, .7),
+    new THREE.MeshStandardMaterial({ color: 0x1e4f8a, roughness: .7 }));
+  plate2.position.set(-10.8, 2.35, 9.2); scene.add(plate2);
+  const util = new THREE.Mesh(new THREE.BoxGeometry(.42, .82, .62),
+    new THREE.MeshStandardMaterial({ color: 0x4a5049, roughness: .8 }));
+  util.position.set(-12.45, .41, -7.8); util.castShadow = util.receiveShadow = true; scene.add(util); addBox(util);
 }
 
 // ---------- One Bar front and interior
