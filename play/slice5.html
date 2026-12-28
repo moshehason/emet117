@@ -513,6 +513,9 @@ loader.load('./suitman.glb', async gltf => {
   });
   window.__initMs = Math.round(performance.now() - initT0);
   player = ctrl.getPlayerCapsule();
+  // spawn facing One Bar: swing the camera round to the bar side and turn him with it
+  ctrl.setInput({ lookDeltaX: 200, lookDeltaY: 0 });
+  player.rotateY(-2.0);
   loadEl.classList.add('gone');
   window.__ready = true;
 }, undefined, err => {
